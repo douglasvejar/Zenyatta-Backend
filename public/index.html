@@ -260,14 +260,19 @@
   .inicio-presentacion { position: relative; isolation: isolate; }
   .inicio-presentacion::before {
     content: ""; position: absolute; z-index: -1; inset: 0 -16px;
-    background: radial-gradient(ellipse at 78% 45%, #143b623e, transparent 66%),
-      repeating-linear-gradient(90deg, #5aaaff0b 0 1px, transparent 1px 52px);
+    background: radial-gradient(ellipse at 80% 45%, #1a536b75, transparent 66%),
+      repeating-linear-gradient(90deg, #71ceff12 0 1px, transparent 1px 44px),
+      repeating-linear-gradient(0deg, #71ceff12 0 1px, transparent 1px 44px);
     mask-image: linear-gradient(transparent, #000 24%, #000 76%, transparent);
     pointer-events: none;
   }
-  .inicio-presentacion h1 { text-wrap: initial; }
-  .inicio-presentacion h1 span { display: block; color: #8fe9d0; }
-  .inicio-visual { padding: 0; overflow: hidden; }
+  .inicio-presentacion h1 { font-size: clamp(35px, 4.65vw, 65px); text-wrap: balance; }
+  .inicio-presentacion h1 span { display: block; color: #8fe9d0; margin-top: .06em; }
+  .inicio-visual {
+    padding: 0; overflow: hidden; border-color: #427083;
+    background: linear-gradient(145deg, #142a40, #0d1728 74%);
+    box-shadow: 0 24px 64px #0008, 0 0 44px #3cc5da16;
+  }
   .inicio-selector { display:flex; gap:6px; padding:10px 12px; background:#0a1425; border-bottom:1px solid #314155; }
   .inicio-selector button {
     border:1px solid transparent; color:#b9cae0; background:transparent; border-radius:7px;
@@ -587,8 +592,8 @@
   <main class="portal">
     <section class="inicio-presentacion" aria-labelledby="tituloInicio">
       <div>
-        <h1 id="tituloInicio">De las jugadas <span>al cuadre del día.</span></h1>
-        <p>Ludox reúne la operación de tu grupo de Hipismo o Deportes. Procesa los planos o las sábanas, verifica quién ganó y consulta cuánto le toca a cada cliente.</p>
+        <h1 id="tituloInicio">Solicita el mejor sistema <span>para grupos y oficinas.</span></h1>
+        <p>Automatiza la gestión de Hipismo y Deportes. Carga planos y sábanas, revisa resultados y cuadra los saldos de tus clientes desde un solo panel.</p>
         <div class="botonera">
           <button type="button" class="btn-portal btn-entrar" data-demo-producto="">Solicitar demo</button>
           <a class="btn-portal btn-secundario" href="precios.html">Ver planes y precios</a>
