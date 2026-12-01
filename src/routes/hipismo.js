@@ -2758,6 +2758,7 @@ const NOMBRE_ITEM_WINNERS = 'WINNERS';
 // espejo sintético de Tabla Fija (ver acumular('TABLAS FIJAS', ...) en
 // construirCierreFinalHipismo), nunca una fila real de "jugadores".
 const NOMBRE_ITEM_TABLAS_FIJAS = 'TABLAS FIJAS';
+const CODIGOS_TRASPASO_SALDO = new Set([NOMBRE_ITEM_REMATE, NOMBRE_ITEM_WINNERS, NOMBRE_ITEM_TABLAS_FIJAS]);
 
 // POST /remates/calcular: calcula SIN guardar — para revisar el remate
 // (y, si hace falta, cargar la llegada a mano) antes de decidir guardarlo.
@@ -5386,9 +5387,8 @@ router.post('/traspasos/jugada', asyncHandler(async (req, res) => {
 // lo suma a `clienteDestino`, los 2 en la misma `fecha` (para que caiga
 // en la semana correcta de Balance General). No recalcula ni reemplaza
 // el % en sí — cada reporte que lo necesita lo suma encima (ver
-// obtenerAjustesComision más abajo). El destino puede ser CUALQUIER
-// cliente (otra cuenta de comisión, o un cliente normal) — se
-// auto-registra si todavía no existe, igual que el resto del sistema.
+// obtenerAjustesComision más abajo). El destino puede ser un cliente existente,
+// una cuenta de comisión o uno de los códigos contables de traspaso.
 router.post('/comisiones/traspaso', requierePermisoOficina('oficinas_saldos'), asyncHandler(async (req, res) => {
   const { clienteOrigen, clienteDestino, monto, fecha, nota } = req.body;
   // 29-09-2026 — mismo criterio que jugadores.js/hipismoCalc.js: colapsa
@@ -5397,11 +5397,11 @@ router.post('/comisiones/traspaso', requierePermisoOficina('oficinas_saldos'), a
   const destinoFinal = ((clienteDestino || '') + '').trim().toUpperCase().replace(/\s+/g, ' ');
   const montoFinal = Number(monto);
   const fechaFinal = fecha || fechaHoyVenezuela();
-  if (!origenFinal || !destinoFinal) return res.status(400).json({ error: 'Falta el cliente de origen y/o el destino.' });
-  if (origenFinal === destinoFinal) return res.status(400).json({ error: 'El origen y el destino no pueden ser el mismo cliente.' });
+  if (!origenFinal || !destinoFinal) return res.status(400).json({ error: 'Falta la cuenta de origen o la de destino.' });
+  if (origenFinal === destinoFinal) return res.status(400).json({ error: 'El origen y el destino deben ser cuentas distintas.' });
   if (!montoFinal || montoFinal <= 0 || isNaN(montoFinal)) return res.status(400).json({ error: 'Falta un monto válido a traspasar.' });
 
-  if (await rechazarClientesInexistentes(req, res, [destinoFinal])) return;
+  if (!CODIGOS_TRASPASO_SALDO.has(destinoFinal) && await rechazarClientesInexistentes(req, res, [destinoFinal])) return;
 
   await db.transaccion(async (client) => {
     await client.query(

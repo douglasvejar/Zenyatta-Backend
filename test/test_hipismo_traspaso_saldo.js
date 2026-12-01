@@ -148,6 +148,22 @@ async function invocarRuta(handler, req) {
   r = await invocarRuta(handlerDe('delete', '/traspasos-saldo/:id'), { ...reqBase, params: { id: 'h1' } });
   check(r.status === 409 && AJUSTES.some(a => a.id === 'h1'), '6c) una mitad sin pareja da 409 y no borra nada');
 
+  // Los códigos contables pueden recibir y enviar saldo sin una ficha de cliente.
+  global.__CLIENTES_NO_EXISTEN = ['REMATE', 'WINNERS', 'TABLAS FIJAS', 'CODIGO INVENTADO'];
+  const postTraspaso = handlerDe('post', '/comisiones/traspaso');
+  for (const codigo of global.__CLIENTES_NO_EXISTEN.slice(0, 3)) {
+    const body = { clienteOrigen: 'Omar', clienteDestino: codigo, monto: 70, fecha: '2026-10-05' };
+    r = await invocarRuta(postTraspaso, { ...reqBase, body });
+    check(r.salida?.ok && AJUSTES.at(-2).cliente_nombre === 'OMAR' && AJUSTES.at(-2).monto === -70
+      && AJUSTES.at(-1).cliente_nombre === codigo && AJUSTES.at(-1).monto === 70, `Omar −70 / ${codigo} +70`);
+    r = await invocarRuta(postTraspaso, { ...reqBase, body: { ...body, clienteOrigen: codigo, clienteDestino: 'Omar' } });
+    check(r.salida?.ok && AJUSTES.at(-2).cliente_nombre === codigo && AJUSTES.at(-2).monto === -70,
+      `${codigo} también puede ser el origen`);
+  }
+  r = await invocarRuta(postTraspaso, { ...reqBase, body: { clienteOrigen: 'Omar', clienteDestino: 'Codigo inventado', monto: 70 } });
+  check(r.status === 422, 'Un destino desconocido sigue dando error');
+  delete global.__CLIENTES_NO_EXISTEN;
+
   // Frontend: la pestaña ya no es una maqueta
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'hipismo-mockup.html'), 'utf8');
   const seccion = html.slice(html.indexOf('id="vista-traspasos"'), html.indexOf('id="vista-gastos"'));

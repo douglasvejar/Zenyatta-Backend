@@ -19,6 +19,7 @@ const mantenimientoGrupo = require('../services/mantenimientoGrupo');
 const telefonosService = require('../services/telefonos');
 const { FUNCIONES_CHAT, configuracionValida } = require('../services/hipismoFuncionesChat');
 const funcionesGrupo = require('../services/funcionesGrupo');
+const { esEmailContacto, enviarRespuestaContacto } = require('../services/emailAlertas');
 const { sembrarHipodromosDefecto } = require('../services/hipismoHipodromosDefecto');
 const { funcionesEfectivas } = funcionesGrupo;
 // 19-09-2026, a pedido del usuario: "quiero desde super admin pulsar el
@@ -1204,7 +1205,36 @@ router.get('/mensajes-contacto', asyncHandler(async (req, res) => {
   const r = await db.query(
     'SELECT id, nombre, contacto, mensaje, leido, creado_en FROM mensajes_contacto ORDER BY creado_en DESC LIMIT 200'
   );
-  res.json(r.rows);
+  res.json(r.rows.map(m => ({ ...m, admiteRespuesta: esEmailContacto(m.contacto) })));
+}));
+
+router.post('/mensajes-contacto/:id/responder', asyncHandler(async (req, res) => {
+  const texto = typeof req.body?.texto === 'string' ? req.body.texto.trim() : '';
+  if (!texto || texto.length > 5000) {
+    return res.status(400).json({ error: 'Escribe una respuesta de hasta 5000 caracteres.' });
+  }
+  const id = req.params.id;
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) {
+    return res.status(404).json({ error: 'Mensaje de contacto no encontrado.' });
+  }
+  const { rows: [mensaje] } = await db.query('SELECT contacto FROM mensajes_contacto WHERE id = $1', [id]);
+  if (!mensaje) return res.status(404).json({ error: 'Mensaje de contacto no encontrado.' });
+  if (!esEmailContacto(mensaje.contacto)) {
+    return res.status(422).json({ error: 'Este contacto no dejó un correo válido.' });
+  }
+  const resultado = await enviarRespuestaContacto(mensaje.contacto, texto);
+  if (!resultado.enviado) {
+    const sinConfigurar = resultado.motivo === 'sin_configurar';
+    return res.status(sinConfigurar ? 503 : 502).json({
+      error: sinConfigurar ? 'Falta configurar el envío de correo de LudoxApp.' : 'El servidor de correo no confirmó el envío.'
+    });
+  }
+  const leido = await db.query('UPDATE mensajes_contacto SET leido = true WHERE id = $1', [id])
+    .then(() => true, e => {
+      console.error('[contacto] No se pudo marcar el mensaje como leído:', e.message);
+      return false;
+    });
+  res.json({ ok: true, leido });
 }));
 
 router.get('/mensajes-contacto/conteo-no-leidos', asyncHandler(async (req, res) => {
