@@ -772,9 +772,9 @@
   <section class="panel" id="panel-traspasos">
     <div class="card">
       <h2>🔄 Traspasos</h2>
-      <p class="nota">Pasa saldo de una oficina o cliente a otro, el mismo día: <b>RAUL −50 / LUIS +50</b>. Es un <b>monto neto</b>: no lleva el 5% y <b>no cambia la comisión de la oficina</b> porque lo que baja para uno sube para el otro (los totales siguen sumando 0). En la ficha de cada uno sale como un ítem <b>TRASPASO</b> (de quién viene o a quién va) y cuenta en su saldo y en el Balance General. Si te equivocas, anúlalo en la lista de abajo.</p>
+      <p class="nota">Pasa saldo entre clientes, oficinas y códigos, el mismo día: <b>RAUL −50 / LUIS +50</b>. Es un <b>monto neto</b>: no lleva el 5% y <b>no cambia la comisión de la oficina</b> porque lo que baja para uno sube para el otro (los totales siguen sumando 0). En la ficha de cada uno sale como un ítem <b>TRASPASO</b> (de quién viene o a quién va) y cuenta en su saldo y en el Balance General. Si te equivocas, anúlalo en la lista de abajo.</p>
         <div class="fila-campos" style="margin-bottom:10px;">
-          <div><label for="tsBuscar">Buscar cliente u oficina</label><input type="text" id="tsBuscar" placeholder="Escribe para filtrar…" autocomplete="off" oninput="poblarSelectsTraspaso()"></div>
+          <div><label for="tsBuscar">Buscar cliente, oficina o código</label><input type="text" id="tsBuscar" placeholder="Escribe para filtrar…" autocomplete="off" oninput="poblarSelectsTraspaso()"></div>
           <div><label for="tsOrigen">De (sale el saldo) *</label><select id="tsOrigen" onchange="pintarPistaTraspaso()"></select></div>
           <div><label for="tsDestino">A (recibe el saldo) *</label><select id="tsDestino" onchange="pintarPistaTraspaso()"></select></div>
           <div><label for="tsMonto">Monto neto *</label><input type="number" id="tsMonto" step="0.01" min="0" placeholder="Ej: 50,00" oninput="pintarPistaTraspaso()"></div>

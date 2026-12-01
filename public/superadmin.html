@@ -5343,18 +5343,54 @@ function renderMensajesContacto(mensajes) {
   const cont = document.getElementById('listaMensajesContacto');
   document.getElementById('vacioMensajesContacto').style.display = mensajes.length === 0 ? 'block' : 'none';
   cont.innerHTML = mensajes.map(m => {
-    const cabecera = '<strong>' + (m.nombre || 'Sin nombre') + '</strong> — ' + m.contacto + ' — ' + formatFechaHora(m.creado_en);
+    const cabecera = '<strong>' + saEsc(m.nombre || 'Sin nombre') + '</strong> — ' + saEsc(m.contacto) + ' — ' + formatFechaHora(m.creado_en);
     const estado = m.leido
       ? '<span class="badge-resuelta">✔️ Leído</span>'
       : '<span>🆕 Nuevo</span>';
+    const respuesta = m.admiteRespuesta
+      ? '<details class="alerta-resolver"><summary>Responder por correo</summary>' +
+        '<form data-contacto-id="' + saEsc(m.id) + '" onsubmit="event.preventDefault(); responderMensajeContacto(this)">' +
+        '<label for="respuesta-contacto-' + saEsc(m.id) + '">Mensaje para ' + saEsc(m.contacto) + '</label>' +
+        '<textarea id="respuesta-contacto-' + saEsc(m.id) + '" name="texto" required maxlength="5000" rows="4" style="display:block;width:100%;margin:8px 0;"></textarea>' +
+        '<button type="submit" class="btn-chico">Enviar respuesta</button> ' +
+        '<a href="mailto:' + encodeURIComponent(m.contacto).replace(/%40/g, '@') + '">Abrir en mi correo</a>' +
+        '<p role="status"></p></form></details>'
+      : '<p class="subtitulo">Este mensaje no tiene un correo válido para responder desde el panel.</p>';
     const acciones = '<div class="alerta-resolver">' +
       (m.leido ? '' : '<button type="button" class="btn-chico" onclick="marcarLeidoMensajeContacto(\'' + m.id + '\')">Marcar leído</button> ') +
       '<button type="button" class="btn-chico" style="background:#c0392b; color:#fff;" onclick="eliminarMensajeContacto(\'' + m.id + '\')">Eliminar</button></div>';
     return '<div class="caja-alerta' + (m.leido ? ' resuelta' : '') + '">' +
-      '<div class="alerta-cabecera"><span>' + cabecera + '</span>' + estado + '</div>' +
-      '<div class="alerta-mensaje">' + m.mensaje.replace(/</g, '&lt;') + '</div>' +
-      acciones + '</div>';
+      '<div class="alerta-cabecera"><span>' + cabecera + '</span><span data-estado-contacto>' + estado + '</span></div>' +
+      '<div class="alerta-mensaje">' + saEsc(m.mensaje) + '</div>' +
+      respuesta + acciones + '</div>';
   }).join('');
+}
+
+async function responderMensajeContacto(form) {
+  const boton = form.querySelector('button[type="submit"]');
+  if (boton.disabled) return;
+  const texto = form.elements.texto;
+  const estado = form.querySelector('[role="status"]');
+  boton.disabled = texto.readOnly = true;
+  estado.textContent = 'Enviando…';
+  try {
+    const resultado = await apiSuperadmin('/api/superadmin/mensajes-contacto/' + encodeURIComponent(form.dataset.contactoId) + '/responder', {
+      method: 'POST', body: JSON.stringify({ texto: texto.value })
+    });
+    estado.textContent = '✅ Respuesta enviada por correo.';
+    texto.value = '';
+    if (resultado.leido) {
+      const tarjeta = form.closest('.caja-alerta');
+      tarjeta.classList.add('resuelta');
+      tarjeta.querySelector('[data-estado-contacto]').textContent = '✔️ Leído';
+      tarjeta.querySelector('button[onclick^="marcarLeidoMensajeContacto"]')?.remove();
+      actualizarBadgeMensajesContacto();
+    }
+  } catch (e) {
+    estado.textContent = e.message;
+  } finally {
+    boton.disabled = texto.readOnly = false;
+  }
 }
 
 async function marcarLeidoMensajeContacto(id) {

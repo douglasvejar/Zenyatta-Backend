@@ -4534,16 +4534,16 @@
     <section class="vista" id="vista-traspasos">
       <div class="card">
         <h2>🔄 Traspaso de Saldo</h2>
-        <p class="desc">Pasa saldo de un cliente a otro. Se resta al cliente de origen y se suma al de destino, y queda reflejado en Balance General, Cierre Final y en el link de cada uno.</p>
+        <p class="desc">Pasa saldo entre clientes y códigos. El monto se resta al origen y se suma al destino. Aparece en Balance General, Cierre Final y en el detalle de cada cuenta.</p>
         <div class="fila">
           <div>
-            <label for="inpBuscarTraspasoSaldo">Buscar cliente</label>
+            <label for="inpBuscarTraspasoSaldo">Buscar cliente o código</label>
             <input type="text" id="inpBuscarTraspasoSaldo" placeholder="Escribe para filtrar las 2 listas…" autocomplete="off" oninput="poblarSelectsTraspasoSaldo()">
           </div>
         </div>
         <div class="fila">
-          <div><label for="selTraspasoSaldoOrigen">De (cliente) *</label><select id="selTraspasoSaldoOrigen"></select></div>
-          <div><label for="selTraspasoSaldoDestino">A (cliente) *</label><select id="selTraspasoSaldoDestino"></select></div>
+          <div><label for="selTraspasoSaldoOrigen">De (sale el saldo) *</label><select id="selTraspasoSaldoOrigen"></select></div>
+          <div><label for="selTraspasoSaldoDestino">A (recibe el saldo) *</label><select id="selTraspasoSaldoDestino"></select></div>
           <div><label for="inpTraspasoSaldoMonto">Monto *</label><input type="number" id="inpTraspasoSaldoMonto" step="0.01" min="0" placeholder="Ej: 50,00"></div>
           <div><label for="inpTraspasoSaldoFecha">Fecha</label><input type="date" id="inpTraspasoSaldoFecha"></div>
         </div>
@@ -19894,17 +19894,18 @@ function poblarSelectsTraspasoSaldo() {
   if (!selO || !selD) return;
   const filtro = (document.getElementById('inpBuscarTraspasoSaldo').value || '').trim().toLowerCase();
   const prevO = selO.value, prevD = selD.value;
-  const activos = (CLIENTES_HIPISMO_CACHE || [])
-    .filter(j => j.activo !== false)
-    .slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const cuentas = new Set((CLIENTES_HIPISMO_CACHE || []).filter(j => j.activo !== false).map(j => j.nombre));
+  ['REMATE', 'WINNERS', 'TABLAS FIJAS'].forEach(codigo => cuentas.add(codigo));
   // Lo que ya estaba elegido se conserva visible aunque no coincida con el filtro.
-  const visibles = activos.filter(j => !filtro || j.nombre.toLowerCase().includes(filtro) || j.nombre === prevO || j.nombre === prevD);
-  const opciones = '<option value="">— Elige un cliente —</option>' +
-    visibles.map(j => `<option value="${escapeHtmlTraspaso(j.nombre)}">${escapeHtmlTraspaso(formatNombre(j.nombre))}</option>`).join('');
+  const visibles = Array.from(cuentas)
+    .filter(nombre => !filtro || nombre.toLowerCase().includes(filtro) || nombre === prevO || nombre === prevD)
+    .sort((a, b) => a.localeCompare(b, 'es'));
+  const opciones = '<option value="">— Elige una cuenta —</option>' +
+    visibles.map(nombre => `<option value="${escapeHtmlTraspaso(nombre)}">${escapeHtmlTraspaso(formatNombre(nombre))}</option>`).join('');
   selO.innerHTML = opciones;
   selD.innerHTML = opciones;
-  if (prevO && visibles.some(j => j.nombre === prevO)) selO.value = prevO;
-  if (prevD && visibles.some(j => j.nombre === prevD)) selD.value = prevD;
+  if (prevO && visibles.includes(prevO)) selO.value = prevO;
+  if (prevD && visibles.includes(prevD)) selD.value = prevD;
 }
 
 async function entrarTraspasoSaldo() {
@@ -19947,8 +19948,8 @@ async function confirmarTraspasoSaldo() {
   const fecha = document.getElementById('inpTraspasoSaldoFecha').value || fechaLocalHoy();
   const nota = document.getElementById('inpTraspasoSaldoNota').value.trim();
   msg.style.color = 'var(--danger)';
-  if (!origen || !destino) { msg.textContent = 'Elige el cliente de origen y el de destino.'; return; }
-  if (origen === destino) { msg.textContent = 'El origen y el destino no pueden ser el mismo cliente.'; return; }
+  if (!origen || !destino) { msg.textContent = 'Elige la cuenta de origen y la de destino.'; return; }
+  if (origen === destino) { msg.textContent = 'El origen y el destino deben ser cuentas distintas.'; return; }
   if (!monto || monto <= 0) { msg.textContent = 'Escribe un monto mayor a 0.'; return; }
   if (!confirm(`¿Traspasar ${formatMonto(monto)} de ${formatNombre(origen)} a ${formatNombre(destino)}?`)) return;
   const btn = document.getElementById('btnTraspasarSaldo');

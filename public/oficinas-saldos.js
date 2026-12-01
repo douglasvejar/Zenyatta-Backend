@@ -399,12 +399,15 @@ async function entrarTraspasos() {
 function poblarSelectsTraspaso() {
   const q = normNombre($('tsBuscar').value);
   const prevO = $('tsOrigen').value, prevD = $('tsDestino').value;
-  const lista = CLIENTES.filter(c => c.activo !== false && (!q || normNombre(c.nombre).includes(q) || c.nombre === prevO || c.nombre === prevD))
-    .slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  const ops = '<option value="">— Elige —</option>' + lista.map(c => `<option value="${esc(c.nombre)}">${esc(nombreBonito(c.nombre))}</option>`).join('');
+  const cuentas = new Set(CLIENTES.filter(c => c.activo !== false).map(c => c.nombre));
+  ['REMATE', 'WINNERS', 'TABLAS FIJAS'].forEach(codigo => cuentas.add(codigo));
+  const lista = Array.from(cuentas)
+    .filter(nombre => !q || normNombre(nombre).includes(q) || nombre === prevO || nombre === prevD)
+    .sort((a, b) => a.localeCompare(b, 'es'));
+  const ops = '<option value="">— Elige —</option>' + lista.map(nombre => `<option value="${esc(nombre)}">${esc(nombreBonito(nombre))}</option>`).join('');
   $('tsOrigen').innerHTML = ops; $('tsDestino').innerHTML = ops;
-  if (prevO && lista.some(c => c.nombre === prevO)) $('tsOrigen').value = prevO;
-  if (prevD && lista.some(c => c.nombre === prevD)) $('tsDestino').value = prevD;
+  if (prevO && lista.includes(prevO)) $('tsOrigen').value = prevO;
+  if (prevD && lista.includes(prevD)) $('tsDestino').value = prevD;
   pintarPistaTraspaso();
 }
 function pintarPistaTraspaso() {
@@ -414,8 +417,8 @@ function pintarPistaTraspaso() {
 async function guardarTraspaso() {
   const origen = $('tsOrigen').value, destino = $('tsDestino').value, monto = Number($('tsMonto').value);
   const fecha = $('tsFecha').value || fechaHoyVenezuela(), nota = $('tsNota').value.trim();
-  if (!origen || !destino) return msg('tsMsg', 'Elige el cliente de origen y el de destino.', false);
-  if (origen === destino) return msg('tsMsg', 'El origen y el destino no pueden ser el mismo cliente.', false);
+  if (!origen || !destino) return msg('tsMsg', 'Elige la cuenta de origen y la de destino.', false);
+  if (origen === destino) return msg('tsMsg', 'El origen y el destino deben ser cuentas distintas.', false);
   if (!monto || monto <= 0) return msg('tsMsg', 'Escribe un monto mayor a 0.', false);
   if (!confirm(`¿Traspasar ${INF.dinero(monto)} de ${nombreBonito(origen)} a ${nombreBonito(destino)}?`)) return;
   $('tsGuardar').disabled = true;
