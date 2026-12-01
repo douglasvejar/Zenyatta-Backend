@@ -5,6 +5,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 
 const router = express.Router();
 router.use(requiereGrupo);
+router.use(require('../services/hipismoPozosAdministrativo').observarCambios);
 router.use(requierePermiso('transferencias'));
 
 router.get('/', asyncHandler(async (req, res) => {

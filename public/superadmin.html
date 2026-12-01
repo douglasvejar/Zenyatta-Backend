@@ -879,6 +879,39 @@
     .sa-mod-fila .sa-mod-pista { grid-column: 1 / -1; grid-row: 2; }
     .sa-contador { margin-left: 0; width: 100%; }
   }
+  .sa-wa { color: var(--text); }
+  .sa-wa h2 { margin: 0 0 14px; font-size: 1.3rem; }
+  .sa-wa-nav, .sa-wa-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sa-wa-nav { padding: 5px; width: fit-content; max-width: 100%; background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 18px; }
+  .sa-wa-nav button { padding: 9px 13px; border: 0; border-radius: 8px; background: transparent; color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .sa-wa-nav button[aria-pressed="true"] { background: var(--accent); color: var(--card); }
+  .sa-wa-panel { display: grid; gap: 14px; }
+  .sa-wa [hidden] { display: none; }
+  .sa-wa-card { min-width: 0; padding: clamp(12px, 2vw, 20px); border: 1px solid var(--border-light); border-radius: 14px; background: var(--card); }
+  .sa-wa-card h3 { margin: 0 0 6px; font-size: 16px; }
+  .sa-wa-card p { margin: 6px 0 10px; color: var(--text-dim); font-size: 13px; }
+  .sa-wa-card summary { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
+  .sa-wa-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .sa-wa-card .sa-wa-status { padding: 9px 12px; margin-bottom: 0; background: var(--card-2); border-radius: 8px; }
+  .sa-wa-chip, .sa-wa-chat-meta { padding: 3px 8px; background: var(--card-2); border-radius: 8px; color: var(--text-dim); font-size: 12px; }
+  .sa-wa-chip { font-weight: 700; }
+  .sa-wa-search { display: grid; gap: 5px; margin: 6px 0 12px; font-size: 13px; font-weight: 700; }
+  .sa-wa-search input, .sa-wa-card select { max-width: 100%; }
+  .sa-wa-search input { box-sizing: border-box; width: 100%; padding: 9px 11px; border: 1px solid var(--border-light); border-radius: 8px; background: var(--card-2); color: var(--text); }
+  .sa-wa-config p { margin: 4px 0; }
+  #wpPropioChats { display: grid; gap: 8px; }
+  .sa-wa-chat { background: var(--card-2); border-radius: 10px; border: 1px solid var(--border); padding: 11px 13px; }
+  .sa-wa-chat-meta { display: inline-block; margin-left: 8px; border: 1px solid var(--border-light); }
+  .sa-wa-chat-meta[data-habilitado="true"] { color: var(--ok); }
+  .sa-wa-config { padding-top: 10px; }
+  .sa-wa-opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 12px; margin-top: 12px; }
+  .sa-wa-opciones fieldset { min-width: 0; margin: 0; padding: 8px 10px; border: 1px solid var(--border-light); border-radius: 8px; }
+  .sa-wa-opciones legend { padding: 0 4px; font-size: 13px; font-weight: 700; }
+  .sa-wa-casilla { display: flex; align-items: flex-start; gap: 7px; margin: 6px 0; font-size: 13px; cursor: pointer; }
+  .sa-wa-casilla input[type="checkbox"] { width: 16px; height: 16px; flex: 0 0 16px; margin: 2px 0 0; accent-color: var(--accent); }
+  .sa-wa-footer { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .sa-wa .sa-wa-save { background: var(--accent); color: var(--card); border-color: var(--accent); }
+  #wpPropioMsg { font-size: 13px; }
 </style>
 <script src="navidad.js"></script>
 <script src="banderas.js"></script>
@@ -1733,138 +1766,139 @@
             </div>
           </div>
 
-          <!-- ========================= 📲 WHATSAPP =========================
-               Agrupa las 3 secciones de WhatsApp que antes estaban
-               apiladas sueltas (Teléfonos / Sábana automática / Comandos)
-               — mismo contenido, solo un mismo techo para no inflar la
-               nav de pestañas con 3 entradas del mismo tema. -->
-          <div class="detalle-tab-panel" data-tab-panel="whatsapp">
-            <div style="margin:26px 0 6px; padding:9px 12px; border-radius:8px; background:rgba(127,127,127,.14); font-weight:700; font-size:15px;">⚽ Deportes<div style="font-weight:400; font-size:12px; color:var(--text-dim); margin-top:2px;">Sábana de jugadas, teléfonos de soporte y resumen por chat.</div></div>
-            <div class="modal-seccion" style="border-top:none;">
-              <h3>Teléfonos de WhatsApp</h3>
-              <p style="margin-top:-6px; color:var(--text-dim); font-size:12px;">Hasta 3 números. Cuando un Cliente presiona "⚠️ Tengo diferencia" en su link, se le abre WhatsApp hacia el PRIMERO de esta lista (el más antiguo) — el orden importa.</p>
-              <div id="listaTelefonosGrupo"></div>
-              <div class="cambiar-password-inline" style="margin-top:8px;">
-                <input type="text" id="telefonoNuevoNumero" placeholder="Número con código de país (ej. 584121234567)" style="flex:1.3;">
-                <input type="text" id="telefonoNuevoApodo" placeholder="Apodo (ej. Carlos - Soporte)">
-                <button type="button" class="btn-secundario" onclick="agregarTelefonoGrupo()">Agregar</button>
-              </div>
-              <div id="telefonoError"></div>
-              <div id="telefonoOk"></div>
-            </div>
-
-            <div class="modal-seccion">
-              <h3>Sábana automática por WhatsApp</h3>
-              <p style="margin-top:-6px; color:var(--text-dim); font-size:12px;">Servicio aparte (plus): con esto prendido, "Resumen por Cliente" del Grupo se carga solo a medida que llegan mensajes "SABANA DE JUGADAS" al grupo de WhatsApp vinculado — sin esto, el Grupo sigue 100% manual. Requiere además que el bot esté activado en el servidor (<code>WHATSAPP_BOT_ACTIVADO</code>, ver README.md). El bot nunca le manda nada al grupo de WhatsApp por su cuenta (18-09-2026) — el resumen sale solo cuando el Grupo aprieta "📤 Enviar resumen ahora" en su panel, o con un comando de chat.</p>
-              <div class="detalle-fila">
-                <span class="etiqueta">Servicio</span>
-                <span class="valor" id="whatsappHabilitadoEstado"></span>
-              </div>
-              <button type="button" class="btn-secundario" id="btnToggleWhatsappHabilitado" onclick="toggleWhatsappHabilitadoGrupo()" style="margin-top:6px;"></button>
-
-              <div style="margin-top:12px;">
-                <label for="whatsappJidSelectSuperadmin" style="font-size:12px; color:var(--text-dim); display:block; margin-bottom:4px;">Grupo de WhatsApp (elige de la lista)</label>
-                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                  <select id="whatsappJidSelectSuperadmin" onchange="elegirWhatsappJidDeLista()" style="flex:1; min-width:220px;">
-                    <option value="">Cargando lista de grupos…</option>
-                  </select>
-                  <button type="button" class="btn-secundario" onclick="cargarWhatsappGruposDisponibles(true)" style="font-size:12px; white-space:nowrap;">🔄 Actualizar lista</button>
+          <div class="detalle-tab-panel sa-wa" data-tab-panel="whatsapp">
+            <h2>Canales del grupo</h2>
+            <nav class="sa-wa-nav" aria-label="Configuración de canales">
+              <button type="button" aria-pressed="true" data-wa-tab="hipismo" aria-controls="sa-wa-hipismo" onclick="mostrarCanalGrupo(this.dataset.waTab)">Hipismo</button>
+              <button type="button" aria-pressed="false" data-wa-tab="deportes" aria-controls="sa-wa-deportes" onclick="mostrarCanalGrupo(this.dataset.waTab)">Deportes</button>
+              <button type="button" aria-pressed="false" data-wa-tab="soporte" aria-controls="sa-wa-soporte" onclick="mostrarCanalGrupo(this.dataset.waTab)">Soporte y comandos</button>
+            </nav>
+            <div class="sa-wa-panel" id="sa-wa-hipismo" data-wa-panel="hipismo">
+              <section class="sa-wa-card">
+                <div class="sa-wa-heading">
+                  <div><h3>LudoXbot2.0</h3><p>Vincula el número desde Bot IA en el portal del grupo.</p></div>
+                  <div class="sa-wa-actions">
+                    <span id="hipismoChatHabilitadoEstado" class="sa-wa-chip"></span>
+                    <button type="button" class="btn-secundario" id="btnToggleHipismoChat" onclick="toggleHipismoChatGrupo()"></button>
+                  </div>
                 </div>
-                <small style="display:block; color:var(--text-dim); font-size:12px; margin-top:4px;" id="whatsappGruposAyuda">Esta lista se arma sola con los grupos del número vinculado al bot. Si acabas de agregar el bot a un grupo nuevo, toca "Actualizar lista".</small>
-              </div>
+                <p id="wpPropioEstado" class="sa-wa-status" role="status"></p>
+              </section>
 
-              <div class="cambiar-password-inline" style="margin-top:12px;">
-                <input type="text" id="whatsappJidInputSuperadmin" placeholder="JID del grupo de WhatsApp (ej: 1203630000000001@g.us)">
-                <button type="button" class="btn-secundario" onclick="guardarWhatsappJidGrupo()">Guardar</button>
-              </div>
-              <small style="display:block; color:var(--text-dim); font-size:12px; margin-top:4px;">También puedes pegarlo a mano acá (por si no aparece en la lista de arriba). Déjalo vacío y guarda para desvincular.</small>
-              <div id="whatsappJidError"></div>
-              <div id="whatsappJidOk"></div>
-            </div>
-
-            <div class="modal-seccion">
-              <h3>Sábana automática por Telegram</h3>
-              <p style="margin-top:-6px; color:var(--text-dim); font-size:12px;">Alternativa oficial a WhatsApp (sin riesgo de baneo): el bot lee los mensajes "SABANA DE JUGADAS" del grupo de Telegram, los carga, responde el listado ya calculado y atiende los comandos (solo administradores del grupo de Telegram). Requiere <code>TELEGRAM_BOT_ACTIVADO</code> y <code>TELEGRAM_BOT_TOKEN</code> en el servidor (ver .env.example). Dos formas de usarlo: <b>(a)</b> un grupo de Telegram propio de este grupo (genera el código y un administrador escribe <code>/vincular CODIGO</code>), o <b>(b)</b> tu <b>grupo central</b> (<code>TELEGRAM_CENTRAL_CHAT_ID</code>): solo activa el servicio aquí y manda la sábana allá con el nombre de este grupo en la primera línea — no hace falta vincular nada.</p>
-              <div class="detalle-fila">
-                <span class="etiqueta">Servicio</span>
-                <span class="valor" id="telegramHabilitadoEstado"></span>
-              </div>
-              <button type="button" class="btn-secundario" id="btnToggleTelegramHabilitado" onclick="toggleTelegramHabilitadoGrupo()" style="margin-top:6px;"></button>
-              <div class="detalle-fila" style="margin-top:10px;">
-                <span class="etiqueta">Bot</span>
-                <span class="valor" id="telegramBotEstado">Consultando…</span>
-              </div>
-              <div class="detalle-fila">
-                <span class="etiqueta">Grupo de Telegram</span>
-                <span class="valor" id="telegramVinculoEstado"></span>
-              </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
-                <button type="button" class="btn-secundario" id="btnTelegramCodigo" onclick="generarCodigoTelegramGrupo()">🔑 Generar código de vinculación</button>
-                <button type="button" class="btn-secundario" id="btnTelegramDesvincular" onclick="desvincularTelegramGrupo()" style="color:var(--danger);">Desvincular</button>
-              </div>
-              <div id="telegramCodigoCaja" style="display:none; margin-top:10px; padding:10px 12px; border:1px dashed var(--border, #bbb); border-radius:8px; font-size:13px;">
-                En el grupo de Telegram, un <b>administrador</b> escribe: <code id="telegramCodigoTexto" style="font-size:14px;"></code>
-                <div style="color:var(--text-dim); font-size:12px; margin-top:4px;">El código es de un solo uso. Antes agrega el bot al grupo.</div>
-              </div>
-              <div id="telegramError"></div>
-            </div>
-
-            <div style="margin:26px 0 6px; padding:9px 12px; border-radius:8px; background:rgba(127,127,127,.14); font-weight:700; font-size:15px;">🏇 Hipismo (caballos)<div style="font-weight:400; font-size:12px; color:var(--text-dim); margin-top:2px;">Corredores y Administración Inteligente: el bot que lee las jugadas del chat, con su número de WhatsApp propio.</div></div>
-            <div class="modal-seccion">
-              <h3>Bot IA de Hipismo</h3>
-              <p>Habilita el servicio para este grupo de Ludox. El bot lee jugadas, controla el pozo y prepara el plano en los chats autorizados. Cada cliente debe tener su teléfono en la ficha.</p>
-              <div class="detalle-fila">
-                <span class="etiqueta">Servicio</span>
-                <span class="valor" id="hipismoChatHabilitadoEstado"></span>
-              </div>
-              <button type="button" class="btn-secundario" id="btnToggleHipismoChat" onclick="toggleHipismoChatGrupo()" style="margin-top:6px;"></button>
-
-              <div id="hipismoChatFormatoCaja" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border, #ddd);">
-                <h4 style="margin:0 0 4px; font-size:14px;">Plano resuelto (al cargar la pizarra desde el chat)</h4>
-                <p style="margin:0 0 8px; color:var(--text-dim); font-size:12px;">Cuando el administrador escribe la pizarra en el grupo (<i>pizarra 4 5 6 7</i>, o <i>pizarra 5ta de gulf 4,5,6,7</i>, o respondiendo el plano), el bot calcula la carrera y publica el plano resuelto. Elige cómo lo envía este grupo.</p>
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                  <select id="hipismoChatFormatoSelect" onchange="cambiarFormatoPlanoChat(this.value)" style="padding:6px 10px; border-radius:6px;">
-                    <option value="texto">En texto (el plano de siempre)</option>
-                    <option value="imagen">En imagen (tarjeta con la llegada, jugadas y quiénes ganan/pierden)</option>
-                  </select>
-                  <span id="hipismoChatFormatoMsg" style="font-size:12px; color:var(--text-dim);"></span>
-                </div>
-              </div>
-
-              <div id="wpPropioCaja" style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border, #ddd);">
-                <h4>Chats autorizados de WhatsApp</h4>
-                <p>El administrador conecta el número desde Bot IA en su portal. Selecciona aquí los chats donde podrá trabajar, por ejemplo Americanas y Nacionales.</p>
-                <p id="wpPropioEstado" role="status"></p>
-                <fieldset id="wpPropioChats">
-                  <legend>Chats de WhatsApp</legend>
-                </fieldset>
-                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <section id="wpPropioCaja" class="sa-wa-card">
+                <div class="sa-wa-heading">
+                  <div><h3>Chats autorizados</h3><p>Abre un chat para autorizarlo y elegir sus funciones. Todos usan el número vinculado.</p></div>
                   <button type="button" class="btn-secundario" id="wpPropioBtnRefrescar" onclick="wpPropioRefrescar()">Actualizar lista</button>
-                  <button type="button" class="btn-secundario" id="wpPropioBtnGuardar" onclick="wpPropioGuardarChats()">Guardar autorización</button>
                 </div>
-                <div id="wpPropioMsg" style="font-size:12px; margin-top:6px;"></div>
-              </div>
-            </div>
+                <label class="sa-wa-search">Buscar chat
+                  <input type="search" id="wpPropioBusqueda" placeholder="Nombre del chat de WhatsApp" oninput="filtrarChatsWhatsapp()">
+                </label>
+                <div id="wpPropioChats"></div>
+                <p id="wpPropioSinChats" hidden></p>
+                <div class="sa-wa-actions sa-wa-footer">
+                  <button type="button" class="btn-secundario sa-wa-save" id="wpPropioBtnGuardar" onclick="wpPropioGuardarChats()">Guardar chats y funciones</button>
+                  <span id="wpPropioMsg" role="status"></span>
+                </div>
+              </section>
 
-            <div style="margin:26px 0 6px; padding:9px 12px; border-radius:8px; background:rgba(127,127,127,.14); font-weight:700; font-size:15px;">💬 Comandos (sirven para Deportes y Hipismo)<div style="font-weight:400; font-size:12px; color:var(--text-dim); margin-top:2px;">El número autorizado puede usar «link NOMBRE». Los administradores de cada grupo de WhatsApp pueden abrir y cerrar carreras, cargar la pizarra y pedir el plano de su chat.</div></div>
-            <div class="modal-seccion">
-              <h3>Comandos por WhatsApp</h3>
-              <p style="margin-top:-6px; color:var(--text-dim); font-size:12px;">Sirve para los dos servicios. Quién puede mandarle al bot "act" (actualizar sábana), "saldo final", "corte semana" o "saldo total semana &lt;nombre&gt;" por el chat. Esto NO afecta quién puede mandar "SABANA DE JUGADAS" (eso lo sigue aceptando cualquiera del grupo vinculado) — es un candado aparte, solo para estos 4 comandos.</p>
-              <div class="detalle-fila">
-                <span class="etiqueta">Comandos</span>
-                <span class="valor" id="comandosWhatsappHabilitadoEstado"></span>
-              </div>
-              <button type="button" class="btn-secundario" id="btnToggleComandosWhatsapp" onclick="toggleComandosWhatsappGrupo()" style="margin-top:6px;"></button>
-              <div class="cambiar-password-inline" style="margin-top:12px;">
-                <input type="text" id="comandosWhatsappNumeroInput" placeholder="Número autorizado (ej: +58 412-123-4567)">
-                <button type="button" class="btn-secundario" onclick="guardarComandosWhatsappNumero()">Guardar</button>
-              </div>
-              <small style="display:block; color:var(--text-dim); font-size:12px; margin-top:4px;">Con o sin "+"/espacios/guiones, no importa — se compara solo por los dígitos. Déjalo vacío y guarda para desvincular (sin ningún número cargado, ningún comando se acepta de nadie).</small>
-              <div id="comandosWhatsappNumeroError"></div>
-              <div id="comandosWhatsappNumeroOk"></div>
+              <details class="sa-wa-card" id="hipismoChatFormatoCaja">
+                <summary>Formato predeterminado del resultado</summary>
+                <p>Se aplica a los chats que aún no tienen un formato propio.</p>
+                <label for="hipismoChatFormatoSelect">Enviar el plano resuelto</label>
+                <select id="hipismoChatFormatoSelect" onchange="cambiarFormatoPlanoChat(this.value)">
+                  <option value="texto">En texto</option>
+                  <option value="imagen">En imagen</option>
+                </select>
+                <span id="hipismoChatFormatoMsg" role="status"></span>
+              </details>
             </div>
+            <div class="sa-wa-panel" id="sa-wa-deportes" data-wa-panel="deportes" hidden>
+              <section class="sa-wa-card">
+                <h3>Sábana automática por WhatsApp</h3>
+                <p>Vincula el chat que recibe las sábanas de jugadas. El resumen se envía desde el panel o con un comando autorizado.</p>
+                <div class="detalle-fila">
+                  <span class="etiqueta">Servicio</span>
+                  <span class="valor" id="whatsappHabilitadoEstado"></span>
+                </div>
+                <button type="button" class="btn-secundario" id="btnToggleWhatsappHabilitado" onclick="toggleWhatsappHabilitadoGrupo()" style="margin-top:6px;"></button>
 
-</div>
+                <div style="margin-top:12px;">
+                  <label for="whatsappJidSelectSuperadmin" style="font-size:12px; color:var(--text-dim); display:block; margin-bottom:4px;">Grupo de WhatsApp (elige de la lista)</label>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <select id="whatsappJidSelectSuperadmin" onchange="elegirWhatsappJidDeLista()" style="flex:1; min-width:220px;">
+                      <option value="">Cargando lista de grupos…</option>
+                    </select>
+                    <button type="button" class="btn-secundario" onclick="cargarWhatsappGruposDisponibles(true)" style="font-size:12px; white-space:nowrap;">🔄 Actualizar lista</button>
+                  </div>
+                  <small style="display:block; color:var(--text-dim); font-size:12px; margin-top:4px;" id="whatsappGruposAyuda">Esta lista se arma sola con los grupos del número vinculado al bot. Si acabas de agregar el bot a un grupo nuevo, toca "Actualizar lista".</small>
+                </div>
+
+                <div class="cambiar-password-inline" style="margin-top:12px;">
+                  <input type="text" id="whatsappJidInputSuperadmin" placeholder="JID del grupo de WhatsApp (ej: 1203630000000001@g.us)">
+                  <button type="button" class="btn-secundario" onclick="guardarWhatsappJidGrupo()">Guardar</button>
+                </div>
+                <small style="display:block; color:var(--text-dim); font-size:12px; margin-top:4px;">También puedes pegarlo a mano acá (por si no aparece en la lista de arriba). Déjalo vacío y guarda para desvincular.</small>
+                <div id="whatsappJidError"></div>
+                <div id="whatsappJidOk"></div>
+              </section>
+              <section class="sa-wa-card">
+                <h3>Sábana automática por Telegram</h3>
+                <p>Activa el servicio y vincula un grupo con el código. Si ya usas el grupo central, escribe el nombre del grupo de Ludox en la primera línea de la sábana.</p>
+                <div class="detalle-fila">
+                  <span class="etiqueta">Servicio</span>
+                  <span class="valor" id="telegramHabilitadoEstado"></span>
+                </div>
+                <button type="button" class="btn-secundario" id="btnToggleTelegramHabilitado" onclick="toggleTelegramHabilitadoGrupo()" style="margin-top:6px;"></button>
+                <div class="detalle-fila" style="margin-top:10px;">
+                  <span class="etiqueta">Bot</span>
+                  <span class="valor" id="telegramBotEstado">Consultando…</span>
+                </div>
+                <div class="detalle-fila">
+                  <span class="etiqueta">Grupo de Telegram</span>
+                  <span class="valor" id="telegramVinculoEstado"></span>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                  <button type="button" class="btn-secundario" id="btnTelegramCodigo" onclick="generarCodigoTelegramGrupo()">🔑 Generar código de vinculación</button>
+                  <button type="button" class="btn-secundario" id="btnTelegramDesvincular" onclick="desvincularTelegramGrupo()" style="color:var(--danger);">Desvincular</button>
+                </div>
+                <div id="telegramCodigoCaja" style="display:none; margin-top:10px; padding:10px 12px; border:1px dashed var(--border, #bbb); border-radius:8px; font-size:13px;">
+                  En el grupo de Telegram, un <b>administrador</b> escribe: <code id="telegramCodigoTexto" style="font-size:14px;"></code>
+                  <div style="color:var(--text-dim); font-size:12px; margin-top:4px;">El código es de un solo uso. Antes agrega el bot al grupo.</div>
+                </div>
+                <div id="telegramError"></div>
+              </section>
+            </div>
+            <div class="sa-wa-panel" id="sa-wa-soporte" data-wa-panel="soporte" hidden>
+              <section class="sa-wa-card">
+                <h3>Teléfonos de WhatsApp</h3>
+                <p>Puedes agregar hasta tres números. «Tengo diferencia» abre el primer número de esta lista.</p>
+                <div id="listaTelefonosGrupo"></div>
+                <div class="cambiar-password-inline" style="margin-top:8px;">
+                  <input type="text" id="telefonoNuevoNumero" placeholder="Número con código de país (ej. 584121234567)" style="flex:1.3;">
+                  <input type="text" id="telefonoNuevoApodo" placeholder="Apodo (ej. Carlos - Soporte)">
+                  <button type="button" class="btn-secundario" onclick="agregarTelefonoGrupo()">Agregar</button>
+                </div>
+                <div id="telefonoError"></div>
+                <div id="telefonoOk"></div>
+              </section>
+              <section class="sa-wa-card">
+                <h3>Comandos por WhatsApp</h3>
+                <p>Autoriza el número que puede pedir enlaces, actualizar la sábana y consultar saldos o el corte semanal. Las carreras y la pizarra se controlan desde sus chats de Hipismo.</p>
+                <div class="detalle-fila">
+                  <span class="etiqueta">Comandos</span>
+                  <span class="valor" id="comandosWhatsappHabilitadoEstado"></span>
+                </div>
+                <button type="button" class="btn-secundario" id="btnToggleComandosWhatsapp" onclick="toggleComandosWhatsappGrupo()" style="margin-top:6px;"></button>
+                <div class="cambiar-password-inline" style="margin-top:12px;">
+                  <input type="text" id="comandosWhatsappNumeroInput" placeholder="Número autorizado (ej: +58 412-123-4567)">
+                  <button type="button" class="btn-secundario" onclick="guardarComandosWhatsappNumero()">Guardar</button>
+                </div>
+                <small style="display:block; color:var(--text-dim); font-size:12px; margin-top:4px;">Con o sin "+"/espacios/guiones, no importa — se compara solo por los dígitos. Déjalo vacío y guarda para desvincular (sin ningún número cargado, ningún comando se acepta de nadie).</small>
+                <div id="comandosWhatsappNumeroError"></div>
+                <div id="comandosWhatsappNumeroOk"></div>
+              </section>
+            </div>
+          </div>
 
           <!-- ========================= 💳 COMISIÓN ========================= -->
           <div class="detalle-tab-panel" data-tab-panel="comision">
@@ -4014,6 +4048,8 @@ function resumenDispositivo(userAgent) {
 
 async function abrirDetalleGrupo(id, nombre) {
   GRUPO_DETALLE_ID = id;
+  mostrarCanalGrupo('hipismo');
+  document.getElementById('wpPropioBusqueda').value = '';
   document.getElementById('detalleNombre').textContent = nombre || 'Grupo';
   document.getElementById('detalleContenido').style.display = 'none';
   document.getElementById('detalleCargando').style.display = 'block';
@@ -4518,6 +4554,30 @@ async function toggleHipismoCruzarGrupo() {
 // =================================================================
 let GRUPO_WHATSAPP_HABILITADO = false;
 
+function mostrarCanalGrupo(canal) {
+  document.querySelectorAll('[data-wa-tab]').forEach(boton => {
+    boton.setAttribute('aria-pressed', String(boton.dataset.waTab === canal));
+  });
+  document.querySelectorAll('[data-wa-panel]').forEach(panel => {
+    panel.hidden = panel.dataset.waPanel !== canal;
+  });
+}
+
+function filtrarChatsWhatsapp() {
+  const buscar = document.getElementById('wpPropioBusqueda').value.trim().toLocaleLowerCase('es');
+  const filas = [...document.querySelectorAll('#wpPropioChats [data-chat]')];
+  filas.forEach(fila => { fila.hidden = !fila.dataset.nombre.includes(buscar); });
+  const vacio = document.getElementById('wpPropioSinChats');
+  vacio.hidden = filas.some(fila => !fila.hidden);
+  vacio.textContent = filas.length ? 'Ningún chat coincide con la búsqueda.' : 'Todavía no hay chats disponibles.';
+}
+
+const GRUPOS_FUNCIONES_WHATSAPP = [
+  ['Carrera y jugadas', ['carreras', 'paradas', 'tardias', 'errores', 'retirados']],
+  ['Planos y resultados', ['plano', 'pizarra', 'resultado']],
+  ['Administración', ['registro', 'control', 'bitacora', 'pozosAdministrativo']]
+];
+
 function wpPropioMsg(texto) {
   document.getElementById('wpPropioMsg').textContent = texto;
 }
@@ -4529,28 +4589,94 @@ async function wpPropioCargar() {
   const lista = document.getElementById('wpPropioChats');
   const refrescar = document.getElementById('wpPropioBtnRefrescar');
   const guardar = document.getElementById('wpPropioBtnGuardar');
-  lista.querySelectorAll('label').forEach(el => el.remove());
+  lista.querySelectorAll('[data-chat]').forEach(el => el.remove());
+  document.getElementById('wpPropioSinChats').hidden = true;
   estado.textContent = 'Consultando conexión…';
   refrescar.disabled = guardar.disabled = true;
   try {
     const data = await apiSuperadmin('/api/superadmin/grupos/' + id + '/whatsapp-propio');
     if (id !== GRUPO_DETALLE_ID) return;
-    const chats = new Map(data.grupos.map(g => [g.jid, g.nombre]));
-    for (const jid of data.autorizados) if (!chats.has(jid)) chats.set(jid, jid);
-    for (const [jid, nombre] of chats) {
-      const label = document.createElement('label');
-      label.style.display = 'block';
-      const control = document.createElement('input');
-      control.type = 'checkbox';
-      control.value = jid;
-      control.checked = data.autorizados.includes(jid);
-      label.append(control, ' ' + nombre + (nombre === jid ? '' : ' · ' + jid));
-      lista.append(label);
+    const autorizados = new Set(data.autorizados);
+    const chats = new Map(data.grupos.map(g => [g.jid, g.nombre || g.jid]));
+    for (const jid of autorizados) if (!chats.has(jid)) chats.set(jid, jid);
+    const ordenados = [...chats].sort(([idA, a], [idB, b]) =>
+      Number(autorizados.has(idB)) - Number(autorizados.has(idA)) || a.localeCompare(b, 'es'));
+    for (const [jid, nombre] of ordenados) {
+      const fila = document.createElement('details');
+      fila.className = 'sa-wa-chat';
+      fila.dataset.chat = jid;
+      fila.dataset.nombre = (nombre + ' ' + jid).toLocaleLowerCase('es');
+      const titulo = document.createElement('summary');
+      titulo.textContent = nombre;
+      const estadoChat = document.createElement('span');
+      estadoChat.className = 'sa-wa-chat-meta';
+      titulo.append(estadoChat);
+      fila.append(titulo);
+
+      const crearCasilla = (texto, valor, marcada) => {
+        const label = document.createElement('label');
+        label.className = 'sa-wa-casilla';
+        const control = document.createElement('input');
+        control.type = 'checkbox';
+        control.value = valor;
+        control.checked = marcada;
+        label.append(control, ' ' + texto);
+        return label;
+      };
+
+      const autorizado = autorizados.has(jid);
+      const editor = document.createElement('div');
+      editor.className = 'sa-wa-config';
+      const permiso = crearCasilla('Autorizar este chat', jid, autorizado);
+      permiso.firstElementChild.dataset.autorizado = '';
+      editor.append(permiso);
+      const configuracion = data.configuracion?.[jid];
+      const disponibles = data.funcionesDisponibles || {};
+      const pendientes = new Set(Object.keys(disponibles));
+      const opciones = document.createElement('div');
+      opciones.className = 'sa-wa-opciones';
+      const formato = document.createElement('select');
+      formato.setAttribute('aria-label', 'Formato del resultado');
+      formato.innerHTML = '<option value="texto">Resultado en texto</option><option value="imagen">Resultado en imagen</option>';
+      formato.value = configuracion?.formato || data.formatoPredeterminado || 'texto';
+      function agregarFunciones(nombreSeccion, funciones) {
+        const grupo = document.createElement('fieldset');
+        const leyenda = document.createElement('legend');
+        leyenda.textContent = nombreSeccion;
+        grupo.append(leyenda);
+        for (const funcion of funciones) {
+          if (!pendientes.delete(funcion)) continue;
+          const marcada = configuracion ? configuracion.funciones.includes(funcion) : autorizado && funcion !== 'pozosAdministrativo';
+          const opcion = crearCasilla(disponibles[funcion], funcion, marcada);
+          opcion.firstElementChild.dataset.funcion = '';
+          grupo.append(opcion);
+        }
+        if (nombreSeccion === 'Planos y resultados') grupo.append(formato);
+        if (grupo.children.length > 1) opciones.append(grupo);
+      }
+      GRUPOS_FUNCIONES_WHATSAPP.forEach(([nombreSeccion, funciones]) => agregarFunciones(nombreSeccion, funciones));
+      if (pendientes.size) agregarFunciones('Otras funciones', pendientes);
+      const actualizarEstado = () => {
+        const habilitado = permiso.firstElementChild.checked;
+        opciones.querySelectorAll('fieldset').forEach(grupo => { grupo.disabled = !habilitado; });
+        estadoChat.dataset.habilitado = String(habilitado);
+        const cantidad = opciones.querySelectorAll('[data-funcion]:checked').length;
+        estadoChat.textContent = habilitado ? 'Autorizado · ' + cantidad + (cantidad === 1 ? ' función' : ' funciones') : 'Sin autorización';
+      };
+      editor.addEventListener('change', actualizarEstado);
+      actualizarEstado();
+      editor.append(opciones);
+      fila.append(editor);
+      lista.append(fila);
     }
     estado.textContent = data.conectado ? 'Número conectado · ' + (data.numero || 'WhatsApp') : 'Pendiente de vincular desde el portal del grupo.';
+    filtrarChatsWhatsapp();
     refrescar.disabled = guardar.disabled = false;
   } catch (e) {
-    if (id === GRUPO_DETALLE_ID) estado.textContent = e.message;
+    if (id === GRUPO_DETALLE_ID) {
+      estado.textContent = e.message;
+      refrescar.disabled = false;
+    }
   }
 }
 
@@ -4571,12 +4697,20 @@ async function wpPropioRefrescar() {
 
 async function wpPropioGuardarChats() {
   const id = GRUPO_DETALLE_ID;
-  const chats = Array.from(document.querySelectorAll('#wpPropioChats input:checked'), el => el.value);
+  const configuracion = {};
+  for (const fila of document.querySelectorAll('#wpPropioChats [data-chat]')) {
+    if (!fila.querySelector('[data-autorizado]').checked) continue;
+    configuracion[fila.dataset.chat] = {
+      funciones: Array.from(fila.querySelectorAll('[data-funcion]:checked'), el => el.value),
+      formato: fila.querySelector('select').value
+    };
+  }
+  const chats = Object.keys(configuracion);
   const boton = document.getElementById('wpPropioBtnGuardar');
   boton.disabled = true;
   try {
-    await apiSuperadmin('/api/superadmin/grupos/' + id + '/whatsapp-propio/chats', { method: 'PATCH', body: JSON.stringify({ chats }) });
-    if (id === GRUPO_DETALLE_ID) wpPropioMsg('Autorización guardada.');
+    await apiSuperadmin('/api/superadmin/grupos/' + id + '/whatsapp-propio/chats', { method: 'PATCH', body: JSON.stringify({ chats, configuracion }) });
+    if (id === GRUPO_DETALLE_ID) wpPropioMsg('Chats y funciones guardados.');
   } catch (e) {
     if (id === GRUPO_DETALLE_ID) wpPropioMsg(e.message);
   } finally {

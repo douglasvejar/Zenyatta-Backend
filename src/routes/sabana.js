@@ -19,6 +19,7 @@ const { partirPorMoneda } = require('../services/moneda');
 
 const router = express.Router();
 router.use(requiereGrupo);
+router.use(require('../services/hipismoPozosAdministrativo').observarCambios);
 
 // "Moneda del grupo" (18-09-2026, ver la nota grande en sql/schema.sql):
 // cuando el grupo está en modo 'mixto', se agrega "porMoneda" al
