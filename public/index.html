@@ -267,6 +267,27 @@
     pointer-events: none;
   }
   .inicio-presentacion h1 { font-size: clamp(35px, 4.65vw, 65px); text-wrap: balance; }
+  .inicio-matrix {
+    position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none;
+    display: grid; grid-template-columns: repeat(16, minmax(0, 1fr));
+    mask-image: linear-gradient(transparent, #000 16%, #000 82%, transparent);
+  }
+  .inicio-matrix span {
+    align-self: start; justify-self: center; writing-mode: vertical-rl; text-orientation: upright;
+    font: 600 13px/1 ui-monospace, monospace; letter-spacing: .28em;
+    color: #65baff; opacity: .34; text-shadow: 0 0 7px #308fff;
+    animation: inicio-matrix-caida var(--duracion) linear var(--retardo) infinite;
+  }
+  .inicio-matrix span:nth-child(-n+7) { opacity: .22; }
+  @keyframes inicio-matrix-caida {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(calc(var(--alto) + 1rem)); }
+  }
+  @media (max-width: 600px) {
+    .inicio-matrix { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+    .inicio-matrix span:nth-child(n+9) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .inicio-matrix { display: none; } }
   .inicio-presentacion h1 span { display: block; color: #8fe9d0; margin-top: .06em; }
   .inicio-visual {
     padding: 0; overflow: hidden; border-color: #427083;
@@ -591,6 +612,7 @@
 
   <main class="portal">
     <section class="inicio-presentacion" aria-labelledby="tituloInicio">
+      <div class="inicio-matrix" aria-hidden="true"></div>
       <div>
         <h1 id="tituloInicio">Solicita el mejor sistema <span>para grupos y oficinas.</span></h1>
         <p>Automatiza la gestión de Hipismo y Deportes. Carga planos y sábanas, revisa resultados y cuadra los saldos de tus clientes desde un solo panel.</p>
@@ -865,6 +887,23 @@ function abrirContacto(origen, producto = '') {
   document.getElementById('msgFormContacto').className = 'msg-form';
 }
 function cerrarContacto() { overlay.classList.remove('abierto'); }
+
+const fondoMatrix = document.querySelector('.inicio-matrix');
+if (fondoMatrix && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const columnas = document.createDocumentFragment();
+  for (let i = 0; i < 16; i++) {
+    const columna = document.createElement('span');
+    columna.textContent = Array.from({ length: 8 + i % 9 }, () => Math.floor(Math.random() * 10)).join('');
+    columna.style.setProperty('--duracion', (6 + i % 7) + 's');
+    columna.style.setProperty('--retardo', (-i * 1.73) + 's');
+    columnas.append(columna);
+  }
+  const ajustarAltura = () => fondoMatrix.style.setProperty('--alto', fondoMatrix.clientHeight + 'px');
+  ajustarAltura();
+  fondoMatrix.append(columnas);
+  if ('ResizeObserver' in window) new ResizeObserver(ajustarAltura).observe(fondoMatrix);
+  else window.addEventListener('resize', ajustarAltura);
+}
 
 document.getElementById('btnContacto').addEventListener('click', () => abrirContacto('contacto'));
 document.getElementById('navbarBtnDemo').addEventListener('click', () => { cerrarMenuMovil(); abrirContacto('demo'); });
