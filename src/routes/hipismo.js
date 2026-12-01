@@ -240,6 +240,7 @@ function requiereFuncionHipismo(req, res, next) {
   return res.status(403).json({ error: 'Esta función no está habilitada para tu grupo. Pídele al administrador de la plataforma que la active.' });
 }
 router.use(requiereFuncionHipismo);
+router.use(require('../services/hipismoPozosAdministrativo').observarCambios);
 
 // =================================================================
 // ALERTAS DE HIPISMO (23-09-2026, duodécima-tercera ronda, a pedido del

@@ -42,8 +42,12 @@ async function calcularLiquidadoHipismo(grupoId, nombreCliente, rango) {
 
   // Cada fuente se suma dentro de PostgreSQL. Un ticket puede contar
   // por ambos lados si el cliente figura como jugador y banquero.
-  const { rows } = await db.query(
-    `WITH adelantadas AS (
+  const { rows } = await db.query(sqlLiquidadoHipismo(conRango), parametros);
+  return Number(rows[0].total);
+}
+
+function sqlLiquidadoHipismo(conRango, nombre = '$2') {
+  return `WITH adelantadas AS (
        SELECT j.cliente_nombre, j.resultado_cliente, j.banqueadores
          FROM hipismo_adelantadas_jugadas j
          ${conRango ? 'JOIN hipismo_adelantadas_planos p ON p.id = j.plano_id' : ''}
@@ -53,21 +57,21 @@ async function calcularLiquidadoHipismo(grupoId, nombreCliente, rango) {
      SELECT
        COALESCE((
          SELECT SUM(
-           CASE WHEN t.cliente_nombre = $2 THEN COALESCE(t.resultado_jugador, 0) ELSE 0 END +
-           CASE WHEN t.banquero_nombre = $2 THEN COALESCE(t.resultado_banquero, 0) ELSE 0 END)
+           CASE WHEN t.cliente_nombre = ${nombre} THEN COALESCE(t.resultado_jugador, 0) ELSE 0 END +
+           CASE WHEN t.banquero_nombre = ${nombre} THEN COALESCE(t.resultado_banquero, 0) ELSE 0 END)
            FROM hipismo_tickets t
            ${conRango ? 'JOIN hipismo_planos p ON p.id = t.plano_id' : ''}
-          WHERE t.grupo_id = $1 AND (t.cliente_nombre = $2 OR t.banquero_nombre = $2)
+          WHERE t.grupo_id = $1 AND (t.cliente_nombre = ${nombre} OR t.banquero_nombre = ${nombre})
             ${conRango ? 'AND p.fecha BETWEEN $3 AND $4' : ''}
        ), 0) +
        COALESCE((
          SELECT SUM(a.resultado)
            FROM hipismo_remate_apuestas a
            ${conRango ? 'JOIN hipismo_remates r ON r.id = a.remate_id' : ''}
-          WHERE a.grupo_id = $1 AND a.cliente_nombre = $2
+          WHERE a.grupo_id = $1 AND a.cliente_nombre = ${nombre}
             ${conRango ? 'AND r.fecha BETWEEN $3 AND $4' : ''}
        ), 0) +
-       COALESCE((SELECT SUM(resultado_cliente) FROM adelantadas WHERE cliente_nombre = $2), 0) +
+       COALESCE((SELECT SUM(resultado_cliente) FROM adelantadas WHERE cliente_nombre = ${nombre}), 0) +
        COALESCE((
          SELECT SUM(CASE
            WHEN jsonb_typeof(b -> 'monto') = 'number' THEN (b ->> 'monto')::numeric
@@ -79,16 +83,23 @@ async function calcularLiquidadoHipismo(grupoId, nombreCliente, rango) {
            CROSS JOIN LATERAL jsonb_array_elements(
              CASE WHEN jsonb_typeof(j.banqueadores) = 'array' THEN j.banqueadores ELSE '[]'::jsonb END
            ) AS banquero(b)
-          WHERE b ->> 'nombre' = $2
+          WHERE b ->> 'nombre' = ${nombre}
        ), 0) +
        COALESCE((
          SELECT SUM(w.monto) FROM hipismo_winners w
-          WHERE w.grupo_id = $1 AND w.cliente_nombre = $2
+          WHERE w.grupo_id = $1 AND w.cliente_nombre = ${nombre}
             ${conRango ? 'AND w.fecha BETWEEN $3 AND $4' : ''}
-       ), 0) AS total`,
-    parametros
-  );
-  return Number(rows[0].total);
+       ), 0) AS total`;
 }
 
-module.exports = { calcularLiquidadoHipismo };
+async function liquidadoHipismoPorCliente(grupoId, nombres, rango) {
+  await asegurarBanqueoAutomaticoMarcas(grupoId);
+  const { rows } = await db.query(
+    `SELECT cliente.nombre, liq.total FROM unnest($2::text[]) AS cliente(nombre)
+     CROSS JOIN LATERAL (${sqlLiquidadoHipismo(true, 'cliente.nombre')}) liq`,
+    [grupoId, nombres, rango.desde, rango.hasta]
+  );
+  return new Map(rows.map(r => [r.nombre, Number(r.total)]));
+}
+
+module.exports = { calcularLiquidadoHipismo, liquidadoHipismoPorCliente };

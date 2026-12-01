@@ -50,7 +50,8 @@ function consulta(text, params) {
   }
   if (/FROM grupos WHERE id = \$1 AND \$2 = ANY/i.test(sql)) {
     const autorizado = GRUPO.whatsapp_propio_chats.includes(params[1]);
-    return { rows: params[0] === G && autorizado && GRUPO.hipismo_chat_habilitado ? [GRUPO] : [] };
+    return { rows: params[0] === G && autorizado && GRUPO.hipismo_chat_habilitado
+      ? [{ ...GRUPO, configuracion_chat: GRUPO.hipismo_chat_funciones?.[params[1]] }] : [] };
   }
   if (/^SELECT estado FROM hipismo_chat_estado_por_chat/i.test(sql)) {
     const estado = T.estadosPorChat.get(params[1]);
@@ -680,6 +681,28 @@ const textoDe = e => e.contenido.text;
     check(T.estadosPorChat.get(nacionales).carrera === 2, 'no procesa un mensaje que se escribió mientras estaba en pausa');
     await enviarPrueba(nacionales, 'La Rinconada 3era carrera', ahora + 4);
     check(T.estadosPorChat.get(nacionales).carrera === 3, 'vuelve a procesar mensajes nuevos después del ON');
+
+    GRUPO.hipismo_chat_funciones = {
+      [americanas]: { funciones: ['carreras'], formato: 'texto' },
+      [nacionales]: { funciones: ['plano'], formato: 'imagen' }
+    };
+    const antesDeConfigurar = enviados.length;
+    await Promise.all([
+      enviarPrueba(americanas, 'Mountaineer 4ta carrera', ahora + 5),
+      enviarPrueba(nacionales, 'La Rinconada 4ta carrera', ahora + 5)
+    ]);
+    check(enviados.length === antesDeConfigurar + 1 && ultimo().jid === americanas &&
+      T.estadosPorChat.get(americanas).carrera === 4 && T.estadosPorChat.get(nacionales).carrera === 3,
+      'una sesión procesa apertura solo en el chat que la tiene marcada');
+    const antesDePlanos = enviados.length;
+    await Promise.all([
+      enviarPrueba(americanas, 'plano', ahora + 6),
+      enviarPrueba(nacionales, 'plano', ahora + 6)
+    ]);
+    check(enviados.length === antesDePlanos + 1 && ultimo().jid === nacionales,
+      'la misma sesión publica el plano solo en el chat que lo tiene marcado');
+    await enviarPrueba(americanas, 'OFF', ahora + 7, true);
+    check(!GRUPO.hipismo_chat_en_pausa, 'OFF se ignora cuando el control está desmarcado en ese chat');
   }
   console.log('\n' + pasaron + ' OK, ' + fallaron + ' fallaron.');
   process.exit(fallaron ? 1 : 0);

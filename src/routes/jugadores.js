@@ -13,6 +13,7 @@ router.use(requiereGrupo);
 // 17-11-2026: el alta/edición de clientes también la usa Hipismo (sección "Clientes, Avales y Registro de Saldos"): un grupo que solo tiene
 // Hipismo contratado no tiene la sección de Deportes "jugador" y no podía crear clientes. Basta con cualquiera de las dos.
 router.use(requiereAlgunoDe('jugador', 'hip_clientes'));
+router.use(require('../services/hipismoPozosAdministrativo').observarCambios);
 
 // Resuelve la moneda a guardar para un cliente (18-09-2026, "moneda del
 // grupo" — ver la nota grande en sql/schema.sql). Si el grupo está fijo

@@ -17,6 +17,7 @@ const alertasService = require('../services/alertas');
 const chatService = require('../services/chat');
 const mantenimientoGrupo = require('../services/mantenimientoGrupo');
 const telefonosService = require('../services/telefonos');
+const { FUNCIONES_CHAT, configuracionValida } = require('../services/hipismoFuncionesChat');
 const funcionesGrupo = require('../services/funcionesGrupo');
 const { sembrarHipodromosDefecto } = require('../services/hipismoHipodromosDefecto');
 const { funcionesEfectivas } = funcionesGrupo;
@@ -653,7 +654,7 @@ router.patch('/grupos/:id/hipismo-chat-plano-formato', asyncHandler(async (req, 
 // NÚMERO DE WHATSAPP PROPIO DE CADA GRUPO (17-11-2026): cada grupo puede vincular su propio número (su propio QR) para el servicio
 // "Corredores y Administración Inteligente", en vez de compartir el número general. Ver src/services/whatsappSesionesGrupo.js.
 async function filaWhatsappPropio(id) {
-  const r = await db.query('SELECT id, whatsapp_propio_activo, whatsapp_propio_jid, whatsapp_propio_chats FROM grupos WHERE id = $1', [id]);
+  const r = await db.query('SELECT id, whatsapp_propio_activo, whatsapp_propio_jid, whatsapp_propio_chats, hipismo_chat_funciones, hipismo_chat_plano_formato FROM grupos WHERE id = $1', [id]);
   return r.rows[0] || null;
 }
 
@@ -662,7 +663,8 @@ router.get('/grupos/:id/whatsapp-propio', asyncHandler(async (req, res) => {
   if (!fila) return res.status(404).json({ error: 'Grupo no encontrado.' });
   const gestor = require('../services/whatsappSesionesGrupo');
   const estado = gestor.estadoPublico(req.params.id);
-  res.json({ ...estado, vinculado: !!fila.whatsapp_propio_activo, autorizados: fila.whatsapp_propio_chats || (fila.whatsapp_propio_jid ? [fila.whatsapp_propio_jid] : []) });
+  res.json({ ...estado, funcionesDisponibles: FUNCIONES_CHAT, configuracion: fila.hipismo_chat_funciones || {},
+    formatoPredeterminado: fila.hipismo_chat_plano_formato, vinculado: !!fila.whatsapp_propio_activo, autorizados: fila.whatsapp_propio_chats || (fila.whatsapp_propio_jid ? [fila.whatsapp_propio_jid] : []) });
 }));
 
 router.post('/grupos/:id/whatsapp-propio/refrescar', asyncHandler(async (req, res) => {
@@ -688,7 +690,16 @@ router.patch('/grupos/:id/whatsapp-propio/chats', asyncHandler(async (req, res) 
     return res.status(409).json({ error: 'Actualiza la lista del número vinculado antes de autorizar ese chat.' });
   }
   const autorizados = Array.from(new Set(chats));
-  await db.query('UPDATE grupos SET whatsapp_propio_chats = $1 WHERE id = $2', [autorizados, req.params.id]);
+  const configuracion = req.body.configuracion;
+  if (configuracion !== undefined && (!configuracion || typeof configuracion !== 'object' || Array.isArray(configuracion)
+    || Object.entries(configuracion).some(([jid, config]) => !autorizados.includes(jid) || !configuracionValida(config)))) {
+    return res.status(400).json({ error: 'Revisa las funciones y el formato de los chats autorizados.' });
+  }
+  const ajustes = configuracion === undefined ? null : Object.fromEntries(Object.entries(configuracion)
+    .map(([jid, { funciones, formato }]) => [jid, { funciones: [...new Set(funciones)], formato }]));
+  await db.query('UPDATE grupos SET whatsapp_propio_chats = $1, hipismo_chat_funciones = COALESCE($3::jsonb, hipismo_chat_funciones) WHERE id = $2',
+    [autorizados, req.params.id, ajustes && JSON.stringify(ajustes)]);
+  require('../services/hipismoPozosAdministrativo').programar(req.params.id);
   res.json({ autorizados });
 }));
 

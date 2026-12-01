@@ -454,6 +454,7 @@ const CADA_N_JUGADAS_PLANO = 4;
 const VIGENCIA_PARADA_MS = 3 * 60 * 1000;
 const VENTANA_CONFIRMACION_MS = 60 * 1000;
 function crearMotor(deps) {
+  const habilitada = nombre => !deps.habilitada || deps.habilitada(nombre);
   const ctx = { hipodromo: null, carrera: null, abierta: false, fecha: null, ret: '' };
   const ofertas = new Map();
   const pendientesTardias = new Map();
@@ -527,7 +528,9 @@ function crearMotor(deps) {
     if (!r || !r.ok) { await deps.responder('⚠️ No pude cargar la pizarra: ' + ((r && r.motivo) || 'error desconocido'), { citarId: m.id }); return; }
     if (esActual) { ctx.ret = ''; cancelarCasosError(); registros = []; }
     await deps.responder('🏁 Pizarra cargada: *' + hip + ', ' + ORDINAL_CARRERA(carreraN) + ' Carrera* — llegada ' + datos.llegada + (ret ? ' (Ret: ' + ret + ')' : '') + '. Calculé las jugadas y ya quedaron en los saldos de los clientes:', { citarId: m.id });
-    if (deps.publicarResultado) await deps.publicarResultado(r); else await deps.publicar(r.texto);
+    if (habilitada('resultado')) {
+      if (deps.publicarResultado) await deps.publicarResultado(r); else await deps.publicar(r.texto);
+    }
   }
   async function anotarRetirados(m, ret) {
     if (!ctx.hipodromo) { await deps.responder('⚠️ No hay ninguna carrera abierta para anotar retirados.', { citarId: m.id }); return; }
@@ -571,6 +574,7 @@ function crearMotor(deps) {
       c.timer = null;
       if (!casosError.has(c.id) || c.estado !== 'preguntando') return;
       try {
+        if (deps.puedeNotificarError && !await deps.puedeNotificarError()) return;
         if (!ctx.abierta) { await cerrarCasosError(); return; }
         if (c.llamados < MAX_LLAMADOS_ERROR) { await llamarError(c); programarLlamado(c); return; }
         await escalarAdmins(c);
@@ -595,7 +599,7 @@ function crearMotor(deps) {
     for (const c of casos) {
       if (c.timer) { clearTimeout(c.timer); c.timer = null; }
       casosError.delete(c.id);
-      if (c.estado === 'admins') continue; // ya se llamó a los administradores
+      if (!habilitada('errores') || c.estado === 'admins') continue;
       try { await deps.responder('*LA CARRERA SE CERRÓ Y @@ NO SE LA BORRÓ, VAN JUGANDO* @@2', opError(c, { mencionar: c.otro.jid, nombre: c.otro.etiqueta, mencionar2: c.marcador.jid, nombre2: c.marcador.etiqueta })); }
       catch (e) { console.error('[hipismoChat] No se pudo avisar el cierre de un caso de error:', e.message); }
     }
@@ -658,6 +662,7 @@ function crearMotor(deps) {
 
   async function publicarPlano() {
     sinPlano = 0;
+    if (!habilitada('plano')) return;
     await deps.publicar(armarPlanoChat({ nombreGrupo: deps.nombreGrupo, hipodromo: ctx.hipodromo, carrera: ctx.carrera, ret: ctx.ret, jugadas }));
   }
 
@@ -815,6 +820,10 @@ function crearMotor(deps) {
     const pedido = resp.tipo === 'todo' ? oferta.restante : resp.monto;
     const transcurrido = tiempoDe(m) - oferta.ts;
     if (transcurrido >= VIGENCIA_PARADA_MS) {
+      if (!habilitada('tardias')) {
+        await deps.responder('❌ Aquí nada, la respuesta llegó después de 3 minutos.', { citarId: m.id });
+        return;
+      }
       if (pendientesTardias.has(m.id)) return;
       const pedida = Math.min(pedido, oferta.restante);
       nota('Respuesta fuera de los tres minutos: pendiente del OK de quien publicó');
@@ -1021,6 +1030,7 @@ function crearMotor(deps) {
     const pizarra = interpretarPizarra(texto);
     const plano = ES_PLANO_RE.test(texto);
     if (carrera || cierre || pizarra || plano) {
+      if (!habilitada(carrera || cierre ? 'carreras' : pizarra ? 'pizarra' : 'plano')) return;
       const autorizado = m.esAdminCarrera ? await m.esAdminCarrera() : m.esAdmin;
       if (!autorizado) {
         const accion = carrera ? 'abrir carreras' : cierre ? 'cerrar carreras' : pizarra ? 'cargar la pizarra' : 'pedir el plano';
@@ -1045,15 +1055,18 @@ function crearMotor(deps) {
       return publicarPlano();
     }
     if (m.esAdmin) {
-      if (ES_AUTORIZAR_RE.test(texto)) return autorizarAdmin(m);
+      if (ES_AUTORIZAR_RE.test(texto)) { if (habilitada('registro')) return autorizarAdmin(m); return; }
       const retx = interpretarRetirados(texto);
-      if (retx) return anotarRetirados(m, retx);
+      if (retx) { if (habilitada('retirados')) return anotarRetirados(m, retx); return; }
       const mReg = texto.match(/^(?:registrar|registra|asociar)\s+(.+)$/i);
-      if (mReg) return registrarNumero(m, mReg[1]);
+      if (mReg) { if (habilitada('registro')) return registrarNumero(m, mReg[1]); return; }
     }
-    if (await confirmarTardia(m, texto)) return;
-    if (ES_ERROR_RE.test(normRespuesta(texto)) && await marcarError(m)) return;
-    if (casosError.size && await responderCaso(m, texto)) return;
+    if (habilitada('paradas') && habilitada('tardias') && await confirmarTardia(m, texto)) return;
+    if (habilitada('errores')) {
+      if (ES_ERROR_RE.test(normRespuesta(texto)) && await marcarError(m)) return;
+      if (casosError.size && await responderCaso(m, texto)) return;
+    }
+    if (!habilitada('paradas')) return;
     const oferta = interpretarOferta(texto);
     if (oferta !== null) return procesarOferta(m, oferta);
     const resp = interpretarRespuesta(texto);

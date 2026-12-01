@@ -72,6 +72,7 @@ pool.query('ALTER TABLE grupos ADD COLUMN IF NOT EXISTS hipismo_chat_habilitado 
   estado jsonb not null,
   primary key (grupo_id, chat_jid)
 )`))
+  .then(() => pool.query("ALTER TABLE grupos ADD COLUMN IF NOT EXISTS hipismo_chat_funciones jsonb NOT NULL DEFAULT '{}'::jsonb"))
   .then(() => pool.query("ALTER TABLE grupos ADD COLUMN IF NOT EXISTS hipismo_chat_plano_formato text NOT NULL DEFAULT 'texto'"))
   .then(() => pool.query(`create table if not exists whatsapp_sesion_datos (
     scope text not null, clave text not null, valor text not null, actualizado_en timestamptz not null default now(),

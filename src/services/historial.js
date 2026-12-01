@@ -97,6 +97,7 @@ async function guardarEnHistorial(grupoId, fecha, registros) {
   // "💾 Guardar Día" sobre la nueva versión para confirmarla de nuevo. Ver
   // confirmarDia()/desconfirmarDia() más abajo.
   await desconfirmarDia(grupoId, fecha);
+  require('./hipismoPozosAdministrativo').programar(grupoId);
 }
 
 // --- "Guardar Día" (31-08-2026) ---------------------------------------

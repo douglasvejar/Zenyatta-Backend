@@ -130,6 +130,13 @@ function estaConectada(grupoId) {
   return !!(s && s.conectado);
 }
 
+async function enviarTextoGrupo(grupoId, jid, texto) {
+  const s = sesiones.get(String(grupoId));
+  if (!s?.conectado || !s.sock) return false;
+  const mensaje = await s.sock.sendMessage(jid, { text: texto });
+  return !!mensaje?.key?.id;
+}
+
 function obtenerQr(grupoId) {
   const s = sesiones.get(String(grupoId));
   return s && !s.conectado ? s.ultimoQr : null;
@@ -384,6 +391,7 @@ async function iniciarSesionInterna(grupoId) {
       s.numero = numeroDeSock(sock);
       console.log('[whatsappSesionesGrupo] Grupo ' + id + ': conectado con su número propio.');
       listarGrupos(s);
+      require('./hipismoPozosAdministrativo').programar(id);
     }
     if (connection === 'close') {
       s.conectado = false;
@@ -478,6 +486,6 @@ async function arrancarSesionesGuardadas() {
 
 module.exports = {
   iniciarSesion, reconectarSesion, desvincular, arrancarSesionesGuardadas, refrescarGrupos, apagar,
-  estadoPublico, estaConectada, obtenerQr, carpetaDeSesion, enmascararNumero,
+  estadoPublico, estaConectada, enviarTextoGrupo, obtenerQr, carpetaDeSesion, enmascararNumero,
   _deps: deps, _sesiones: sesiones, _latido: latido, _reconciliar: reconciliar, _constantes: { SIN_MENSAJES_MS, REFRESCO_BASE_MS, REFRESCO_MAX_MS, TURNO_TTL_S }
 };

@@ -2351,6 +2351,7 @@ alter table jugadores add column if not exists sin_pozo boolean not null default
 -- =================================================================
 alter table grupos add column if not exists hipismo_chat_habilitado boolean not null default false;
 -- 18-11-2026: cómo publica el bot el plano ya resuelto al cargar la pizarra desde el chat: 'texto' (el de siempre) o 'imagen' (tarjeta + pie de foto). Se elige en Súper-admin.
+alter table grupos add column if not exists hipismo_chat_funciones jsonb not null default '{}'::jsonb;
 alter table grupos add column if not exists hipismo_chat_plano_formato text not null default 'texto';
 create table if not exists hipismo_chat_jugadas (
   id                    uuid primary key default gen_random_uuid(),

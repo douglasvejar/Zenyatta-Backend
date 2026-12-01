@@ -45,7 +45,7 @@ async function grupoPropio(grupoId, jid) {
   let valor = null;
   try {
     const r = await db.query(
-      `SELECT id, nombre, comandos_whatsapp_habilitado, comandos_whatsapp_numero, whatsapp_propio_jid, hipismo_chat_en_pausa, hipismo_chat_cambio_en
+      `SELECT id, nombre, comandos_whatsapp_habilitado, comandos_whatsapp_numero, whatsapp_propio_jid, hipismo_chat_en_pausa, hipismo_chat_cambio_en, hipismo_chat_funciones -> $2::text AS configuracion_chat, hipismo_chat_plano_formato
          FROM grupos
         WHERE id = $1 AND $2 = ANY(COALESCE(whatsapp_propio_chats, ARRAY[whatsapp_propio_jid]))
           AND whatsapp_propio_activo = true AND hipismo_chat_habilitado = true AND activo = true`,
@@ -390,6 +390,7 @@ async function cargarPizarraChat(grupoId, { hipodromo, carrera, fecha, pizarra, 
   }
   // POST /planos (guardar) responde 201 con { plano, datosImagen, ... }: el texto del resultado va en plano.texto_resultado
   // (textoResultado solo viene en "calcular"). Se aceptan las dos formas.
+  if (out?.status === 201) require('./hipismoPozosAdministrativo').programar(grupoId);
   const textoOk = out && out.body && (out.body.textoResultado || (out.body.plano && out.body.plano.texto_resultado));
   if (out && out.status === 201 && textoOk) return { ok: true, texto: textoOk, datosImagen: out.body.datosImagen || null };
   if (out && out.status === 201) return { ok: true, texto: 'Carrera calculada y guardada en los saldos de los clientes.', datosImagen: out.body && out.body.datosImagen || null };
@@ -408,7 +409,7 @@ async function formatoPlanoDe(grupoId) {
   } catch (e) { return 'texto'; }
 }
 async function publicarResultadoPlano(s, grupoId, r) {
-  if ((await formatoPlanoDe(grupoId)) === 'imagen' && r.datosImagen) {
+  if ((s.formato || await formatoPlanoDe(grupoId)) === 'imagen' && r.datosImagen) {
     const png = await ext.generarImagen(grupoId, r.datosImagen);
     if (png && await enviarImagen(s, png, r.datosImagen.textoAcompanante)) return;
     if (s.anotarActual) s.anotarActual('No se pudo enviar la imagen del plano: se envió en texto');
@@ -427,6 +428,11 @@ function programarAvisoPizarra(s, grupoId, e) {
   s.avisoPizarra = setTimeout(async () => {
     s.avisoPizarra = null;
     try {
+      if (s.propia) {
+        const grupo = await grupoPropio(grupoId, s.jid);
+        if (!grupo || grupo.hipismo_chat_en_pausa ||
+          grupo.configuracion_chat?.funciones.includes('pizarra') === false) return;
+      }
       const pend = await jugadasEnEspera(grupoId, { fecha: e.fecha, hipodromo: e.hipodromo, carrera: e.carrera });
       if (!pend.length) return;
       await enviar(s, '⚠️ El plano de *' + e.hipodromo + ', ' + e.carrera + 'ª carrera* lleva más de ' + MINUTOS_ESPERA_PIZARRA + ' minutos esperando la pizarra. Sus jugadas ya no descuentan el saldo de los clientes. Un administrador debe cargarla (por ejemplo: *pizarra 3 1 2 4*).', {});
@@ -440,9 +446,15 @@ function sesionDe(grupo, sock, remoteJid, propia) {
   const chatEstado = propia && grupo.whatsapp_propio_jid !== remoteJid ? remoteJid : null;
   let s = sesiones.get(clave);
   if (!s) {
-    s = { grupoId: grupo.id, mensajes: new Map(), avisos: new Map(), sock: null, jid: remoteJid, motor: null };
+    s = { grupoId: grupo.id, propia, mensajes: new Map(), avisos: new Map(), sock: null, jid: remoteJid, motor: null };
     s.motor = motorChat.crearMotor({
       nombreGrupo: grupo.nombre,
+      habilitada: nombre => !s.funciones || s.funciones.includes(nombre),
+      puedeNotificarError: async () => {
+        if (!propia) return true;
+        const actual = await grupoPropio(grupo.id, remoteJid);
+        return !!actual && !actual.hipismo_chat_en_pausa && actual.configuracion_chat?.funciones.includes('errores') !== false;
+      },
       hoy: fechaHoyVenezuela,
       identificar: async rem => {
         const jidVisto = rem.jidReal || rem.jid;
@@ -477,7 +489,7 @@ function sesionDe(grupo, sock, remoteJid, propia) {
       guardarEstado: async (e, pendientes) => {
         await guardarEstadoCarrera(grupo.id, e, chatEstado, remoteJid, pendientes);
         if (e.abierta) { if (s.avisoPizarra) { clearTimeout(s.avisoPizarra); s.avisoPizarra = null; } return; }
-        programarAvisoPizarra(s, grupo.id, e);
+        if (!s.funciones || s.funciones.includes('pizarra')) programarAvisoPizarra(s, grupo.id, e);
       },
       nota: t => { if (s.anotarActual) s.anotarActual(t); },
       cargarPizarra: x => cargarPizarraChat(grupo.id, x),
@@ -633,7 +645,7 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
     const cambioEn = grupo.hipismo_chat_cambio_en ? new Date(grupo.hipismo_chat_cambio_en).getTime() : null;
     const enviadoEn = tiempoDeMensaje(msg);
     if (comando === 'on' || comando === 'off') {
-      if (!grupoId || !fromMe || (enviadoEn && cambioEn && enviadoEn < cambioEn)) return;
+      if (!grupoId || !fromMe || (grupo.configuracion_chat && !grupo.configuracion_chat.funciones.includes('control')) || (enviadoEn && cambioEn && enviadoEn < cambioEn)) return;
       const pausado = comando === 'off';
       if (pausado !== !!grupo.hipismo_chat_en_pausa) {
         await db.query(
@@ -644,6 +656,7 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
       for (const sesion of sesiones.values()) {
         if (sesion.grupoId === grupo.id) sesion.pausado = pausado;
       }
+      if (!pausado) require('./hipismoPozosAdministrativo').programar(grupo.id);
       if (anotar) anotar(pausado ? 'Bot IA en pausa por OFF' : 'Bot IA activo por ON');
       const control = { sock, jid: remoteJid, avisos: new Map(), mensajes: new Map([[idMsg, msg]]), anotarActual: anotar };
       await enviar(control, pausado ? '😴 Bot IA en pausa.' : '✅ Bot IA activado.', { citarId: idMsg });
@@ -653,6 +666,8 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
       if (anotar) anotar(grupo.hipismo_chat_en_pausa ? 'Bot IA en pausa' : 'Ignorado: mensaje anterior al último ON');
       return;
     }
+    const config = grupo.configuracion_chat;
+    if (config && !config.funciones.some(f => f !== 'control' && f !== 'bitacora' && f !== 'pozosAdministrativo')) return;
     if (anotar) anotar('Lo leyó el bot de jugadas');
     const jidCrudo = (msg.key && msg.key.participant) || remoteJid;
     let jidReal = jidCrudo;
@@ -664,6 +679,8 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
     if (anotar && String(jidReal).endsWith('@lid')) anotar('Lo leyó el bot, pero WhatsApp oculta el número de ' + (msg.pushName || 'esa persona') + ' y no se pudo identificar al cliente');
     const s = sesionDe(grupo, sock, remoteJid, !!grupoId);
     s.pausado = false;
+    s.funciones = config?.funciones;
+    s.formato = config?.formato || grupo.hipismo_chat_plano_formato;
     let decision = '';
     s.anotarActual = motivo => {
       if (anotar) anotar(motivo);
@@ -695,7 +712,7 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
       motorChat.interpretarPizarra(texto) || (citadoIdMsg && (respuesta ||
         /^(?:ok|no|aqu[ií] jugaron)$/i.test(texto.trim()))) || /^(?:plano|planos|aqu[ií] jugaron)$/i.test(texto.trim());
     s.registrarActividad = async (estado, resultado, ejecutor = db) => {
-      if (!idMsg || !resultado) return;
+      if (!idMsg || !resultado || (config && !config.funciones.includes('bitacora'))) return;
       await ejecutor.query(
         `INSERT INTO hipismo_chat_bitacora
          (grupo_id, chat_jid, mensaje_id, fecha, hipodromo, carrera, enviado_en, recibido_en, autor, texto, decision)
