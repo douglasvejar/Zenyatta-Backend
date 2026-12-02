@@ -352,6 +352,7 @@ async function cargarJugadas(grupoId, { fecha, hipodromo, carrera }) {
 const ext = {
   guardarPlano: (grupoId, body) => require('../routes/hipismo').guardarPlanoParaBot(grupoId, body),
   alertarPozoBajo: (grupoId, datos) => require('../routes/hipismo').alertarPozoBajoParaBot(grupoId, datos),
+  generarFotosBalance: (grupoId, nombre) => require('./hipismoBalanceAdministrativo').generarFotosBalanceAdministrativo(grupoId, nombre),
   generarImagen: (grupoId, datos) => require('./hipismoPlanoImagenServidor').generarImagenPlano({ grupoId, datos })
 };
 // Lo que hace el empleado a mano: arma el plano con las jugadas que esperaban (el mismo formato de líneas que se pega en Cargar Planos),
@@ -667,7 +668,28 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
       return;
     }
     const config = grupo.configuracion_chat;
-    if (config && !config.funciones.some(f => f !== 'control' && f !== 'bitacora' && f !== 'pozosAdministrativo')) return;
+    if (grupoId && config?.funciones.includes('totalesAdministrativo') && /^(?:act|corte|totales)$/.test(comando)) {
+      const autor = msg.key?.participant || remoteJid;
+      const destino = { sock, jid: remoteJid, avisos: new Map(), mensajes: new Map([[idMsg, msg]]), anotarActual: anotar };
+      try {
+        const autorizado = await conLimiteWhatsApp(ayudas.esAdministradorDelChat?.(autor, fromMe) ?? false, 'verificar al administrador');
+        if (!autorizado) return;
+        const fotos = await ext.generarFotosBalance(grupo.id, grupo.nombre);
+        if (!fotos.length) throw new Error('No se generó la imagen');
+        for (let i = 0; i < fotos.length; i++) {
+          const pie = i === fotos.length - 1
+            ? '*ASI VAMOS, SI HAY ALGUNA DIFERENCIA O NECESITA ALGUN DETALLADO AVISAR, GRACIAS 💰💵🏇🏇*'
+            : '';
+          if (!await enviarImagen(destino, fotos[i], pie)) throw new Error('No se confirmó el envío de la imagen');
+        }
+        if (anotar) anotar('Balance General administrativo enviado');
+      } catch (e) {
+        if (anotar) anotar('No se pudo enviar el Balance General administrativo: ' + e.message);
+        else console.warn('[hipismoChat] No se pudo enviar el Balance General:', e.message);
+      }
+      return;
+    }
+    if (config && !config.funciones.some(f => f !== 'control' && f !== 'bitacora' && f !== 'pozosAdministrativo' && f !== 'totalesAdministrativo')) return;
     if (anotar) anotar('Lo leyó el bot de jugadas');
     const jidCrudo = (msg.key && msg.key.participant) || remoteJid;
     let jidReal = jidCrudo;

@@ -9,6 +9,7 @@ const FUNCIONES_CHAT = {
   pizarra: 'Cargar la pizarra y calcular la carrera',
   resultado: 'Publicar el resultado calculado',
   bitacora: 'Registrar actividad en la bitácora',
+  totalesAdministrativo: 'Envío de totales administrativo',
   pozosAdministrativo: 'Pozos grupo administrativo (incluye saldos de clientes)'
 };
 

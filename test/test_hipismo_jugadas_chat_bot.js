@@ -710,6 +710,29 @@ const textoDe = e => e.contenido.text;
     await enviarPrueba(nacionales, 'on', ahora + 9, true);
     check(!GRUPO.hipismo_chat_en_pausa && ultimo().jid === nacionales && /listo para trabajar/.test(textoDe(ultimo())),
       'ON reactiva el bot y responde desde el otro chat autorizado');
+
+    GRUPO.hipismo_chat_funciones[nacionales].funciones = ['totalesAdministrativo'];
+    let balancesPedidos = 0;
+    glue._ext.generarFotosBalance = async () => {
+      balancesPedidos++;
+      return [Buffer.from('foto de balance')];
+    };
+    const pedirBalance = (jid, palabra, autorizado) => {
+      const msg = mT('ADMIN', palabra, null, ahora + 10);
+      msg.key.remoteJid = jid;
+      const ayudas = { resolverRemitente: async jid => jid, esAdministrador: async () => false, esAdministradorDelChat: async () => autorizado };
+      return glue.intentar({ sock, msg, grupoId: G, remoteJid: jid, texto: palabra, ayudas });
+    };
+    await pedirBalance(nacionales, 'totales', false);
+    await pedirBalance(americanas, 'corte', true);
+    check(balancesPedidos === 0, 'el balance se reserva a administradores del chat habilitado');
+    for (const palabra of ['Act', 'corte', ' totales ']) {
+      await pedirBalance(nacionales, palabra, true);
+      check(ultimo().jid === nacionales && Buffer.isBuffer(ultimo().contenido.image) &&
+        /^\*ASI VAMOS, .*🏇🏇\*$/.test(ultimo().contenido.caption),
+        'el comando ' + palabra.trim() + ' envía la foto con el mensaje en negrita');
+    }
+    check(balancesPedidos === 3, 'cada comando autorizado calcula el balance una vez');
   }
   console.log('\n' + pasaron + ' OK, ' + fallaron + ' fallaron.');
   process.exit(fallaron ? 1 : 0);

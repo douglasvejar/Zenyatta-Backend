@@ -4575,7 +4575,7 @@ function filtrarChatsWhatsapp() {
 const GRUPOS_FUNCIONES_WHATSAPP = [
   ['Carrera y jugadas', ['carreras', 'paradas', 'tardias', 'errores', 'retirados']],
   ['Planos y resultados', ['plano', 'pizarra', 'resultado']],
-  ['Administración', ['registro', 'control', 'bitacora', 'pozosAdministrativo']]
+  ['Administración', ['registro', 'control', 'bitacora', 'pozosAdministrativo', 'totalesAdministrativo']]
 ];
 
 function wpPropioMsg(texto) {
@@ -4646,7 +4646,7 @@ async function wpPropioCargar() {
         grupo.append(leyenda);
         for (const funcion of funciones) {
           if (!pendientes.delete(funcion)) continue;
-          const marcada = configuracion ? configuracion.funciones.includes(funcion) : autorizado && funcion !== 'pozosAdministrativo';
+          const marcada = configuracion ? configuracion.funciones.includes(funcion) : autorizado && !['pozosAdministrativo', 'totalesAdministrativo'].includes(funcion);
           const opcion = crearCasilla(disponibles[funcion], funcion, marcada);
           opcion.firstElementChild.dataset.funcion = '';
           grupo.append(opcion);
