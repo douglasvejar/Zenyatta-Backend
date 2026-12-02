@@ -6477,6 +6477,12 @@ router.get('/cierre-final', asyncHandler(async (req, res) => {
   const numeroSemana = numeroSemanaISO(desde);
 
   const resultado = await construirCierreFinalHipismo(req.grupoId, desde, hasta);
+  if (req.query.formato === 'png') {
+    const { generarImagenBalance } = require('../services/hipismoBalanceAdministrativo');
+    const imagen = await generarImagenBalance(req.grupoId, { nombre: req.grupo.nombre, desde, hasta, cierre: resultado });
+    if (!imagen) return res.status(503).json({ error: 'No se pudo generar la imagen del Balance General.' });
+    return res.set('Cache-Control', 'private, no-store').type('png').send(Buffer.from(imagen));
+  }
   return res.json({
     rango: { desde, hasta },
     semana,

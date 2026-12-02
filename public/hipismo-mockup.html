@@ -5335,7 +5335,7 @@ function pintarFechaGrandePlano() {
   el.textContent = `${nombreDia} ${formatDiaMesCorto(fecha)} — Semana del ${formatDiaMesCorto(inicioSemana)} al ${formatDiaMesCorto(finSemana)}`;
 }
 
-async function apiHipismo(path, options = {}) {
+async function apiHipismo(path, options = {}, formato) {
   const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
   if (TOKEN) headers['Authorization'] = 'Bearer ' + TOKEN;
   let res;
@@ -5344,6 +5344,7 @@ async function apiHipismo(path, options = {}) {
   } catch (e) {
     throw new Error('No se pudo conectar con el servidor.');
   }
+  if (res.ok && formato === 'blob') return res.blob();
   let data = null;
   try { data = await res.json(); } catch (e) { /* respuestas sin body */ }
   if (res.status === 401) {
@@ -14744,27 +14745,29 @@ function mostrarToastBalance(msg, esError) {
 
 async function copiarBalanceImagen() {
   if (!BALANCE_GENERAL_ACTUAL) { mostrarToastBalance('Todavía se está cargando el balance — espera un momento.', true); return; }
-  if (typeof html2canvas !== 'function') {
-    mostrarToastBalance('⚠️ No se pudo cargar la herramienta de imagen (revisa la conexión).', true);
-    return;
-  }
+  const balance = BALANCE_GENERAL_ACTUAL;
+  const query = new URLSearchParams(balance.rangoPersonalizado
+    ? { desde: balance.rango.desde, hasta: balance.rango.hasta, formato: 'png' }
+    : { semana: balance.semana || 'actual', formato: 'png' });
+  const imagen = apiHipismo('/api/hipismo/cierre-final?' + query, {}, 'blob');
   try {
-    const contenido = document.getElementById('balanceCaptura');
-    const canvas = await html2canvas(contenido, { scale: 3, backgroundColor: '#ffffff', useCORS: true });
-    canvas.toBlob(async blob => {
-      if (!blob) { mostrarToastBalance('⚠️ No se pudo generar la imagen.', true); return; }
+    if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
       try {
-        if (!navigator.clipboard || typeof ClipboardItem === 'undefined') throw new Error('sin soporte');
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        mostrarToastBalance('✅ Imagen copiada — pegala (Ctrl+V) en WhatsApp.');
-      } catch (e) {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'balance_general.png';
-        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-        mostrarToastBalance('No se pudo copiar directo — se descargó la imagen.', true);
-      }
-    }, 'image/png');
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': imagen })]);
+        mostrarToastBalance('✅ Imagen copiada — pégala en WhatsApp.');
+        return;
+      } catch (e) { /* Si el navegador bloquea el portapapeles, descarga el mismo PNG. */ }
+    }
+    const blob = await imagen;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'balance_general.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    mostrarToastBalance('Se descargó la imagen del Balance General.');
   } catch (e) {
     mostrarToastBalance('⚠️ No se pudo generar la imagen: ' + e.message, true);
   }
