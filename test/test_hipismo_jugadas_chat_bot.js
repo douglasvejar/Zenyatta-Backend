@@ -670,13 +670,13 @@ const textoDe = e => e.contenido.text;
     await enviarPrueba(americanas, 'OFF', ahora);
     check(enviados.length === antes && !GRUPO.hipismo_chat_en_pausa, 'un administrador ajeno al número vinculado no puede apagar el bot');
     await enviarPrueba(americanas, 'OFF', ahora + 1, true);
-    check(GRUPO.hipismo_chat_en_pausa && textoDe(ultimo()) === '😴 Bot IA en pausa.', 'OFF desde el número vinculado pausa el grupo y responde');
+    check(GRUPO.hipismo_chat_en_pausa && textoDe(ultimo()) === '😴 LudoXbot2.0 se va a descansar. Escribe ON para que vuelva a trabajar.', 'OFF desde el número vinculado pausa el grupo y responde');
     glue._sesiones.clear();
     const enPausa = enviados.length;
     await enviarPrueba(nacionales, 'La Rinconada 3era carrera', ahora + 2);
     check(enviados.length === enPausa && T.estadosPorChat.get(nacionales).carrera === 2, 'la pausa persiste tras reiniciar y aplica también al otro chat autorizado');
     await enviarPrueba(nacionales, 'On', ahora + 3, true);
-    check(!GRUPO.hipismo_chat_en_pausa && textoDe(ultimo()) === '✅ Bot IA activado.', 'ON desde el número vinculado retoma el bot');
+    check(!GRUPO.hipismo_chat_en_pausa && textoDe(ultimo()) === '✅ LudoXbot2.0 está activo y listo para trabajar.', 'ON desde el número vinculado retoma el bot');
     await enviarPrueba(nacionales, 'La Rinconada 3era carrera', ahora + 2);
     check(T.estadosPorChat.get(nacionales).carrera === 2, 'no procesa un mensaje que se escribió mientras estaba en pausa');
     await enviarPrueba(nacionales, 'La Rinconada 3era carrera', ahora + 4);
@@ -702,7 +702,14 @@ const textoDe = e => e.contenido.text;
     check(enviados.length === antesDePlanos + 1 && ultimo().jid === nacionales,
       'la misma sesión publica el plano solo en el chat que lo tiene marcado');
     await enviarPrueba(americanas, 'OFF', ahora + 7, true);
-    check(!GRUPO.hipismo_chat_en_pausa, 'OFF se ignora cuando el control está desmarcado en ese chat');
+    check(GRUPO.hipismo_chat_en_pausa && ultimo().jid === americanas && /se va a descansar/.test(textoDe(ultimo())),
+      'OFF responde en el chat autorizado sin la casilla de control antigua');
+    await enviarPrueba(nacionales, 'off', ahora + 8, true);
+    check(ultimo().jid === nacionales && /se va a descansar/.test(textoDe(ultimo())),
+      'OFF confirma en el otro chat incluso con el bot ya en pausa');
+    await enviarPrueba(nacionales, 'on', ahora + 9, true);
+    check(!GRUPO.hipismo_chat_en_pausa && ultimo().jid === nacionales && /listo para trabajar/.test(textoDe(ultimo())),
+      'ON reactiva el bot y responde desde el otro chat autorizado');
   }
   console.log('\n' + pasaron + ' OK, ' + fallaron + ' fallaron.');
   process.exit(fallaron ? 1 : 0);

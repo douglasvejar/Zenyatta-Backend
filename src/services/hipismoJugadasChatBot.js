@@ -645,7 +645,7 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
     const cambioEn = grupo.hipismo_chat_cambio_en ? new Date(grupo.hipismo_chat_cambio_en).getTime() : null;
     const enviadoEn = tiempoDeMensaje(msg);
     if (comando === 'on' || comando === 'off') {
-      if (!grupoId || !fromMe || (grupo.configuracion_chat && !grupo.configuracion_chat.funciones.includes('control')) || (enviadoEn && cambioEn && enviadoEn < cambioEn)) return;
+      if (!grupoId || !fromMe || (enviadoEn && cambioEn && enviadoEn < cambioEn)) return;
       const pausado = comando === 'off';
       if (pausado !== !!grupo.hipismo_chat_en_pausa) {
         await db.query(
@@ -659,7 +659,7 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
       if (!pausado) require('./hipismoPozosAdministrativo').programar(grupo.id);
       if (anotar) anotar(pausado ? 'Bot IA en pausa por OFF' : 'Bot IA activo por ON');
       const control = { sock, jid: remoteJid, avisos: new Map(), mensajes: new Map([[idMsg, msg]]), anotarActual: anotar };
-      await enviar(control, pausado ? '😴 Bot IA en pausa.' : '✅ Bot IA activado.', { citarId: idMsg });
+      await enviar(control, pausado ? '😴 LudoXbot2.0 se va a descansar. Escribe ON para que vuelva a trabajar.' : '✅ LudoXbot2.0 está activo y listo para trabajar.', { citarId: idMsg });
       return;
     }
     if (grupoId && (grupo.hipismo_chat_en_pausa || (enviadoEn && cambioEn && enviadoEn < cambioEn))) {

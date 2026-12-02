@@ -8,14 +8,13 @@ const FUNCIONES_CHAT = {
   plano: 'Publicar el plano de jugadas',
   pizarra: 'Cargar la pizarra y calcular la carrera',
   resultado: 'Publicar el resultado calculado',
-  control: 'Aceptar ON y OFF desde este chat',
   bitacora: 'Registrar actividad en la bitácora',
   pozosAdministrativo: 'Pozos grupo administrativo (incluye saldos de clientes)'
 };
 
 function configuracionValida(config) {
   return config && Array.isArray(config.funciones)
-    && config.funciones.every(f => typeof f === 'string' && Object.hasOwn(FUNCIONES_CHAT, f))
+    && config.funciones.every(f => typeof f === 'string' && (f === 'control' || Object.hasOwn(FUNCIONES_CHAT, f)))
     && ['texto', 'imagen'].includes(config.formato);
 }
 
