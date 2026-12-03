@@ -716,6 +716,8 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
         await enviar(destino, '😴 LudoXbot2.0 está en pausa. Actívalo con ON desde el número vinculado y vuelve a escribir CORTE.', citar);
         return;
       }
+      anotar?.('Corte autorizado. Preparando la imagen del Balance General…');
+      await enviar(destino, '📸 Preparando la imagen del Balance General…', citar);
       try {
         const fotos = await ext.generarFotosBalance(grupo.id, grupo.nombre);
         if (!fotos.length) throw new Error('No se generó la imagen');

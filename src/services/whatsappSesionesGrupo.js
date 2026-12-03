@@ -409,7 +409,6 @@ async function iniciarSesionInterna(grupoId) {
       s.numero = numeroDeSock(sock);
       console.log('[whatsappSesionesGrupo] Grupo ' + id + ': conectado con su número propio.');
       listarGrupos(s);
-      require('./hipismoPozosAdministrativo').programar(id);
     }
     if (connection === 'close') {
       s.conectado = false;
