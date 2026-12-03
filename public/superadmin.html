@@ -4686,7 +4686,8 @@ async function wpPropioCargar() {
     recepcion.textContent = (data.ultimoEvento
       ? 'Última recepción de WhatsApp · ' + horaLocal(data.ultimoEvento.en)
       : 'WhatsApp aún no entregó mensajes desde la última conexión')
-      + '\n' + resumenComando('Último ON/OFF', data.ultimoControl);
+      + '\n' + resumenComando('Último ON/OFF', data.ultimoControl)
+      + (data.ultimo ? '\n' + resumenComando('Último mensaje procesado', data.ultimo) : '');
     recepcion.style.whiteSpace = 'pre-line';
     filtrarChatsWhatsapp();
     refrescar.disabled = guardar.disabled = false;

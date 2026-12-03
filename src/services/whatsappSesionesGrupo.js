@@ -161,7 +161,13 @@ async function refrescarGrupos(grupoId) {
 }
 
 function extraerTexto(msg) {
-  const m = msg?.message?.ephemeralMessage?.message || msg?.message;
+  let m = msg?.message;
+  // Los mensajes enviados desde otro dispositivo y los temporales pueden venir anidados.
+  for (let nivel = 0; nivel < 5; nivel++) {
+    const interno = m?.deviceSentMessage?.message || m?.ephemeralMessage?.message;
+    if (!interno) break;
+    m = interno;
+  }
   if (!m) return null;
   return m.conversation || (m.extendedTextMessage && m.extendedTextMessage.text) || null;
 }

@@ -150,6 +150,13 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
   await s1.handlers['messages.upsert']({ type: 'notify', messages: [{ key: { remoteJid: JID, id: 'C1' }, messageStubType: 2, messageStubParameters: ['Bad MAC'] }] });
   check(llamadas.length === 1 && /NO se pudo descifrar/.test(gestor.estadoPublico(G).ultimo.motivo), 'un mensaje que no se puede descifrar se avisa en el panel (sesión dañada: volver a vincular)');
 
+  await s1.handlers['messages.upsert']({ type: 'notify', messages: [{
+    key: { remoteJid: JID, fromMe: true, id: 'ON1' },
+    message: { deviceSentMessage: { message: { ephemeralMessage: { message: { conversation: 'ON' } } } } }
+  }] });
+  check(llamadas.at(-1).texto === 'ON' && gestor.estadoPublico(G).ultimoControl,
+    'el ON de otro dispositivo llega al bot aunque venga dentro de un mensaje temporal');
+
   // ----- caída normal: reintenta -----
   s1.handlers['connection.update']({ connection: 'close', lastDisconnect: { error: { statusCode: 500 } } });
   e = gestor.estadoPublico(G);
