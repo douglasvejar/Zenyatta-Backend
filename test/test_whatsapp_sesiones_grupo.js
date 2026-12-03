@@ -34,6 +34,11 @@ function consulta(text, params) {
     return { rows: params[0] === JID ? [{ ...BD.grupo }] : [] };
   }
   if (/^SELECT activo, hipismo_chat_habilitado, whatsapp_propio_activo, whatsapp_propio_jid, whatsapp_propio_chats FROM grupos WHERE id = \$1/i.test(sql)) return { rows: [BD.grupo] };
+  if (sql.startsWith('SELECT COALESCE(whatsapp_propio_chats')) {
+    return { rows: BD.grupo.activo && BD.grupo.whatsapp_propio_activo && BD.grupo.hipismo_chat_habilitado
+      ? [{ chats: BD.grupo.whatsapp_propio_chats || [BD.grupo.whatsapp_propio_jid] }]
+      : [] };
+  }
   if (/^SELECT id FROM grupos WHERE whatsapp_propio_activo = true/i.test(sql)) {
     if (BD.errorColumna) { const e = new Error('no existe la columna'); e.code = '42703'; throw e; }
     return { rows: BD.activos };
@@ -146,7 +151,7 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
   await s1.handlers['messages.upsert']({ messages: [{ key: { remoteJid: JID, id: 'X' }, message: { imageMessage: {} } }] });
   check(llamadas.length === 1, 'chats privados y mensajes sin texto se ignoran');
   // Diagnóstico (18-11-2026): el panel cuenta lo que WhatsApp le entrega y avisa si un mensaje no se pudo descifrar
-  check(gestor.estadoPublico(G).eventos >= 3 && gestor.estadoPublico(G).ultimoEvento && gestor.estadoPublico(G).ultimoEvento.n === 1, 'el panel cuenta los mensajes que WhatsApp le entregó a este número');
+  check(gestor.estadoPublico(G).eventos === 2 && gestor.estadoPublico(G).ultimoEvento && gestor.estadoPublico(G).ultimoEvento.n === 1, 'el panel cuenta los mensajes que WhatsApp le entregó a este número');
   await s1.handlers['messages.upsert']({ type: 'notify', messages: [{ key: { remoteJid: JID, id: 'C1' }, messageStubType: 2, messageStubParameters: ['Bad MAC'] }] });
   check(llamadas.length === 1 && /NO se pudo descifrar/.test(gestor.estadoPublico(G).ultimo.motivo), 'un mensaje que no se puede descifrar se avisa en el panel (sesión dañada: volver a vincular)');
 
@@ -272,7 +277,7 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
   check(socks.length === nSocks3 + 3 && gestor.estadoPublico('t1').refrescos === 3, 'tercer reinicio automático');
   check(alertas.some(a => /no recibe mensajes/.test(a)), 'al tercer intento se avisa por correo');
   const sT5 = socks[socks.length - 1]; abrir(sT5); await new Promise(r => setImmediate(r));
-  await sT5.handlers['messages.upsert']({ messages: [{ key: { remoteJid: '999@g.us', id: 'V1' }, message: { conversation: 'hola' } }] });
+  await sT5.handlers['messages.upsert']({ messages: [{ key: { remoteJid: JID, id: 'V1' }, message: { conversation: 'hola' } }] });
   check(gestor.estadoPublico('t1').refrescos === 0, 'cuando llega un mensaje el vigilante se tranquiliza (reinicia su cuenta)');
   const nSocks3b = socks.length; reloj(60);
   await gestor._latido(); await new Promise(r => setTimeout(r, 20));
@@ -304,7 +309,7 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
   // 3d) Sin buffer: el socket nuevo trae el buffer anulado y el panel mide el retraso de los mensajes
   const sNB = socks[socks.length - 1];
   check(gestor.estadoPublico('t1').sinBuffer === true, 'el buffer de eventos de la librería queda anulado (los mensajes no se retienen)');
-  await sT5.handlers['messages.upsert']({ type: 'notify', messages: [{ key: { remoteJid: '999@g.us', id: 'LAG1' }, messageTimestamp: Math.floor(RELOJ.t / 1000) - 7, message: { conversation: 'x' } }] });
+  await sT5.handlers['messages.upsert']({ type: 'notify', messages: [{ key: { remoteJid: JID, id: 'LAG1' }, messageTimestamp: Math.floor(RELOJ.t / 1000) - 7, message: { conversation: 'x' } }] });
   check(gestor.estadoPublico('t1').ultimoEvento.retrasoSeg === 7, 'el panel muestra el retraso (segundos) con que llegó el último mensaje');
 
   // 3e) Liberador cada 1 s: en esta versión de Baileys cada mensaje vuelve a retener el buffer y nadie lo libera
@@ -366,11 +371,11 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
   sockNuevo.handlers['connection.update']({ connection: 'open' });
   gestor._deps.intentar = (a) => glue.intentar(a);
   await sockNuevo.handlers['messages.upsert']({ messages: [{ key: { remoteJid: '999@g.us', id: 'Z1' }, message: { conversation: 'hola' } }] });
-  check(/no autorizó este chat/.test((gestor.estadoPublico(G).ultimo || {}).motivo || ''), 'el panel explica por qué ignoró un mensaje de otro chat');
+  check(gestor.estadoPublico(G).eventos === 0 && !gestor.estadoPublico(G).ultimoEvento, 'un chat sin autorización no entra al procesamiento ni al diagnóstico');
   BD.grupo.activo = false; BD.grupo.whatsapp_propio_jid = '555@g.us';
   glue._sesiones.clear();
   await sockNuevo.handlers['messages.upsert']({ messages: [{ key: { remoteJid: '555@g.us', id: 'Z2' }, message: { conversation: 'hola' } }] });
-  check(/INACTIVO/.test((gestor.estadoPublico(G).ultimo || {}).motivo || ''), 'y avisa si el grupo está inactivo');
+  check(gestor.estadoPublico(G).eventos === 0, 'un grupo inactivo no procesa mensajes');
   BD.grupo.activo = true; BD.grupo.whatsapp_propio_jid = JID;
   const actualizacionesAntes = BD.updates.length;
   await gestor.reconectarSesion(G);

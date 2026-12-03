@@ -435,10 +435,26 @@ async function iniciarSesionInterna(grupoId) {
 
   sock.ev.on('messages.upsert', async (evento) => {
     if (s.gen !== gen) return;
-    const n = (evento.messages || []).length;
+    const candidatos = (evento.messages || []).filter(msg => msg?.key?.remoteJid?.endsWith('@g.us'));
+    if (!candidatos.length) return;
+    let chats;
+    try {
+      const { rows } = await db.query(
+        `SELECT COALESCE(whatsapp_propio_chats, ARRAY[whatsapp_propio_jid]) AS chats
+           FROM grupos WHERE id = $1 AND activo AND whatsapp_propio_activo AND hipismo_chat_habilitado`, [id]
+      );
+      chats = new Set(rows[0]?.chats || []);
+    } catch (e) {
+      console.error('[whatsappSesionesGrupo] No se pudieron verificar los chats autorizados del grupo ' + id + ':', e.message);
+      return;
+    }
+    if (s.gen !== gen) return;
+    const mensajes = candidatos.filter(msg => chats.has(msg.key.remoteJid));
+    const n = mensajes.length;
+    if (!n) return;
     // Retraso: cuánto tardó en llegar a este servidor lo que escribieron (si crece, el problema está en WhatsApp/la librería, no en el bot).
     let retrasoMax = null;
-    for (const m of (evento.messages || [])) {
+    for (const m of mensajes) {
       const t = m && m.messageTimestamp; const seg = t && typeof t === 'object' && typeof t.toNumber === 'function' ? t.toNumber() : Number(t);
       if (seg > 0) { const r = Math.round((deps.ahora() - seg * 1000) / 1000); if (retrasoMax === null || r > retrasoMax) retrasoMax = r; }
     }
@@ -446,7 +462,7 @@ async function iniciarSesionInterna(grupoId) {
     s.refrescos = 0; s.proximoRefresco = 0; // la conexión sí está entregando mensajes: se reinicia el vigilante
     console.log('[whatsappSesionesGrupo] Grupo ' + id + ': llegaron ' + n + ' mensaje(s) (tipo ' + (evento.type || '?') + (retrasoMax !== null ? ', el más viejo de hace ' + retrasoMax + ' s' : '') + ')');
     // Encola todo el lote antes de esperar; otro evento puede llegar enseguida.
-    await Promise.all(require('./hipismoJugadasChatBot').mensajesEnOrden(evento.messages).map(async msg => {
+    await Promise.all(require('./hipismoJugadasChatBot').mensajesEnOrden(mensajes).map(async msg => {
       const t0 = deps.ahora();
       await manejarMensaje(id, sock, msg, evento.type);
       const dur = deps.ahora() - t0;

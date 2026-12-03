@@ -4684,8 +4684,8 @@ async function wpPropioCargar() {
     ultimoCorte.textContent = resumenComando('Último corte', data.ultimoCorte);
     recepcion.hidden = !data.conectado;
     recepcion.textContent = (data.ultimoEvento
-      ? 'Última recepción de WhatsApp · ' + horaLocal(data.ultimoEvento.en)
-      : 'WhatsApp aún no entregó mensajes desde la última conexión')
+      ? 'Última recepción en chats autorizados · ' + horaLocal(data.ultimoEvento.en)
+      : 'Sin mensajes de chats autorizados desde la última conexión')
       + '\n' + resumenComando('Último ON/OFF', data.ultimoControl)
       + (data.ultimo ? '\n' + resumenComando('Último mensaje procesado', data.ultimo) : '');
     recepcion.style.whiteSpace = 'pre-line';
