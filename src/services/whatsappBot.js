@@ -633,23 +633,29 @@ async function avisarFoto(sock, jid, imagen, caption, intento = 1) {
 function crearAyudasJugadasChat(sock, msg) {
   return {
     resolverRemitente: jid => resolverNumeroRealDelRemitente(sock, msg, jid),
-    esAdministradorDelChat: async (jidReal, fromMe) => {
+    esAdministradorDelChat: async (jidReal, fromMe, informarError = false) => {
       const chat = msg.key && msg.key.remoteJid;
       if (!chat || !sock || typeof sock.groupMetadata !== 'function') return false;
-      const normalizarJid = jid => typeof jid === 'string' && jid.includes('@')
-        ? jid.replace(/:\d+@/, '@').replace(/@c\.us$/, '@s.whatsapp.net') : null;
-      const candidatos = fromMe
-        ? [sock.user?.id, sock.user?.lid]
-        : [msg.key.participant, jidReal];
+      const normalizarJid = jid => {
+        if (typeof jid !== 'string') return null;
+        const id = jid.trim();
+        if (/^\+?\d+$/.test(id)) return id.replace(/^\+/, '') + '@s.whatsapp.net';
+        return id.includes('@') ? id.replace(/:\d+@/, '@').replace(/@c\.us$/, '@s.whatsapp.net') : null;
+      };
+      const candidatos = [msg.key.participant, msg.key.participantAlt, msg.key.participantPn, jidReal];
+      if (fromMe) candidatos.push(sock.user?.id, sock.user?.lid, sock.user?.jid, sock.user?.phoneNumber);
       const remitente = new Set(candidatos.map(normalizarJid).filter(Boolean));
       if (!remitente.size) return false;
+      const coincide = (...jids) => jids.some(jid => remitente.has(normalizarJid(jid)));
       try {
         const metadata = await sock.groupMetadata(chat);
+        if (coincide(metadata?.owner, metadata?.ownerJid)) return true;
         return !!metadata?.participants?.some(p =>
           (p.admin === 'admin' || p.admin === 'superadmin' || p.isAdmin === true || p.isSuperAdmin === true) &&
-          [p.id, p.lid, p.jid, p.phoneNumber].some(jid => remitente.has(normalizarJid(jid)))
+          coincide(p.id, p.lid, p.jid, p.phoneNumber, p.pn)
         );
       } catch (e) {
+        if (informarError) throw e;
         return false;
       }
     },

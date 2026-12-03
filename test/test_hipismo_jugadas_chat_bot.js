@@ -730,6 +730,21 @@ const textoDe = e => e.contenido.text;
       return glue.intentar({ sock, msg, grupoId: G, remoteJid: jid, texto: palabra, ayudas });
     };
     await pedirBalance(nacionales, 'totales', false);
+    check(ultimo().jid === nacionales && /no reconoció al remitente/.test(textoDe(ultimo())),
+      'si WhatsApp no reconoce al administrador, el chat habilitado recibe un aviso sin saldos');
+    const corteConAlias = mT('ADMIN', 'corte', null, ahora + 10);
+    corteConAlias.key.remoteJid = nacionales;
+    corteConAlias.key.participant = '99988877766@lid';
+    corteConAlias.key.participantAlt = '11122233344@s.whatsapp.net';
+    const socketConMeta = { ...sock, groupMetadata: async () => ({
+      participants: [{ id: 'otro@lid', phoneNumber: '11122233344', admin: 'admin' }]
+    }) };
+    const permisosConAlias = whatsappBot.crearAyudasJugadasChat(socketConMeta, corteConAlias);
+    check(await permisosConAlias.esAdministradorDelChat(corteConAlias.key.participant, false),
+      'la comprobación real cruza el teléfono alternativo con el teléfono sin sufijo en la lista de administradores');
+    corteConAlias.key.participantAlt = '11111111111@s.whatsapp.net';
+    check(!await permisosConAlias.esAdministradorDelChat(corteConAlias.key.participant, false),
+      'un teléfono alternativo que no coincide no recibe acceso a los saldos');
     await pedirBalance(americanas, 'corte', true);
     check(balancesPedidos === 0, 'el balance se reserva a administradores del chat habilitado');
     for (const palabra of ['Act', 'corte', ' totales ']) {

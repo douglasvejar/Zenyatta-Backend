@@ -118,6 +118,7 @@ function estadoPublico(grupoId) {
     ultimoError: s.ultimoError,
     numero: enmascararNumero(s.numero),
     ultimo: s.ultimo || null,
+    ultimoCorte: s.ultimoCorte || null,
     // Diagnóstico (18-11-2026): ¿WhatsApp le entrega eventos a este número? ¿se reconecta seguido?
     eventos: s.eventos || 0, ultimoEvento: s.ultimoEvento || null, conectadoEn: s.conectadoEn || null, reconexiones: s.reconexiones || 0, ultimoCodigo: s.ultimoCodigo || null,
     esperandoTurno: !s.turno, refrescos: s.refrescos || 0, ultimoRefresco: s.ultimoRefresco || null, flushForzados: s.flushForzados || 0, sinBuffer: !!s.sinBuffer,
@@ -159,7 +160,7 @@ async function refrescarGrupos(grupoId) {
 }
 
 function extraerTexto(msg) {
-  const m = msg && msg.message;
+  const m = msg?.message?.ephemeralMessage?.message || msg?.message;
   if (!m) return null;
   return m.conversation || (m.extendedTextMessage && m.extendedTextMessage.text) || null;
 }
@@ -168,9 +169,16 @@ function extraerTexto(msg) {
 async function manejarMensaje(grupoId, sock, msg, tipo) {
   const remoteJid = msg && msg.key && msg.key.remoteJid;
   const s = sesiones.get(String(grupoId));
-  const anotar = (motivo) => { if (s) s.ultimo = { en: new Date().toISOString(), chat: remoteJid, motivo }; };
-  if (!remoteJid || !String(remoteJid).endsWith('@g.us')) { anotar('Ignorado: es un chat privado, no un grupo'); return; }
   const texto = extraerTexto(msg);
+  const esCorte = /^(?:corte|totales)$/i.test(texto?.trim() || '');
+  const diagnostico = { en: new Date().toISOString(), chat: remoteJid };
+  const anotar = (motivo) => {
+    if (!s) return;
+    s.ultimo = { ...diagnostico, motivo };
+    if (esCorte) s.ultimoCorte = s.ultimo;
+  };
+  if (!remoteJid || !String(remoteJid).endsWith('@g.us')) { anotar('Ignorado: es un chat privado, no un grupo'); return; }
+  if (esCorte) anotar('Corte recibido. Verificando el chat y el remitente…');
   // messageStubType 2 = CIPHERTEXT: WhatsApp entregó el mensaje pero esta sesión no pudo descifrarlo (llaves guardadas dañadas o incompletas).
   if (!texto && msg && msg.messageStubType === 2) {
     console.error('[whatsappSesionesGrupo] Grupo ' + grupoId + ': NO se pudo descifrar un mensaje de ' + remoteJid + ' (' + ((msg.messageStubParameters || [])[0] || 'sin detalle') + ').');
@@ -193,6 +201,7 @@ async function manejarMensaje(grupoId, sock, msg, tipo) {
     const ayudas = deps.ayudasBot()(sock, msg);
     await deps.intentar({ sock, msg, remoteJid, texto, grupoId, ayudas, anotar, recuperado, recibidoEn: ahora });
   } catch (e) {
+    if (esCorte) anotar('Error al procesar el corte: ' + e.message);
     console.error('[whatsappSesionesGrupo] Error al procesar un mensaje del grupo ' + grupoId + ':', e);
   }
 }

@@ -607,6 +607,7 @@ function extraerCitadoId(msg) {
 // `ayudas.resolverRemitente(jid)` pasa un @lid al número real; `ayudas.esAdministrador(grupo, jidReal, fromMe)` valida permisos del bot; esAdministradorDelChat valida el rol real en WhatsApp.
 const colasPorChat = new Map();
 const colasPorGrupo = new Map();
+const avisosPermisoCorte = new Map();
 
 async function enCola(colas, clave, procesar) {
   const turno = (colas.get(clave) || Promise.resolve()).then(procesar);
@@ -679,13 +680,25 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
         if (anotar) anotar('No se pudo resolver el número del administrador: ' + e.message);
       }
       let autorizado = false;
+      let errorPermiso = false;
       try {
-        autorizado = await conLimiteWhatsApp(ayudas.esAdministradorDelChat?.(autorReal, fromMe) ?? false, 'verificar al administrador');
+        autorizado = await conLimiteWhatsApp(ayudas.esAdministradorDelChat?.(autorReal, fromMe, true) ?? false, 'verificar al administrador');
       } catch (e) {
+        errorPermiso = true;
         if (anotar) anotar('No se pudo verificar al administrador de WhatsApp: ' + e.message);
       }
       if (!autorizado) {
-        if (anotar) anotar('Corte ignorado: WhatsApp no confirmó que quien escribió sea administrador del chat');
+        const aviso = errorPermiso
+          ? 'WhatsApp no respondió al verificar los administradores del chat. Intenta de nuevo con CORTE.'
+          : 'WhatsApp no reconoció al remitente como administrador de este chat. El balance solo se envía a petición de un administrador.';
+        if (anotar && !errorPermiso) anotar(aviso);
+        const claveAviso = grupo.id + ':' + remoteJid;
+        const ahora = Date.now();
+        if (totalesHabilitados && ahora - (avisosPermisoCorte.get(claveAviso) || 0) >= 60_000) {
+          if (avisosPermisoCorte.size >= 200) avisosPermisoCorte.delete(avisosPermisoCorte.keys().next().value);
+          avisosPermisoCorte.set(claveAviso, ahora);
+          await enviar(destino, '⚠️ ' + aviso, citar);
+        }
         return;
       }
       if (!totalesHabilitados) {

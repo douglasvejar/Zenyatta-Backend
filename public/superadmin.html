@@ -1783,6 +1783,7 @@
                   </div>
                 </div>
                 <p id="wpPropioEstado" class="sa-wa-status" role="status"></p>
+                <p id="wpPropioUltimoCorte" hidden></p>
               </section>
 
               <section id="wpPropioCaja" class="sa-wa-card">
@@ -4589,6 +4590,8 @@ async function wpPropioCargar() {
   const lista = document.getElementById('wpPropioChats');
   const refrescar = document.getElementById('wpPropioBtnRefrescar');
   const guardar = document.getElementById('wpPropioBtnGuardar');
+  const ultimoCorte = document.getElementById('wpPropioUltimoCorte');
+  ultimoCorte.hidden = true;
   lista.querySelectorAll('[data-chat]').forEach(el => el.remove());
   document.getElementById('wpPropioSinChats').hidden = true;
   estado.textContent = 'Consultando conexión…';
@@ -4670,6 +4673,12 @@ async function wpPropioCargar() {
       lista.append(fila);
     }
     estado.textContent = data.conectado ? 'Número conectado · ' + (data.numero || 'WhatsApp') : 'Pendiente de vincular desde el portal del grupo.';
+    ultimoCorte.hidden = !data.ultimoCorte;
+    if (data.ultimoCorte) {
+      const { en, chat, motivo } = data.ultimoCorte;
+      const hora = new Date(en).toLocaleTimeString('es-VE', { timeZone: 'America/Caracas' });
+      ultimoCorte.textContent = 'Último corte · ' + hora + ' · ' + (chats.get(chat) || chat) + ' · ' + motivo;
+    }
     filtrarChatsWhatsapp();
     refrescar.disabled = guardar.disabled = false;
   } catch (e) {
