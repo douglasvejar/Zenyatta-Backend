@@ -647,7 +647,14 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
     const cambioEn = grupo.hipismo_chat_cambio_en ? new Date(grupo.hipismo_chat_cambio_en).getTime() : null;
     const enviadoEn = tiempoDeMensaje(msg);
     if (comando === 'on' || comando === 'off') {
-      if (!grupoId || !fromMe || (enviadoEn && cambioEn && enviadoEn < cambioEn)) return;
+      if (!grupoId || !fromMe) {
+        anotar?.('Ignorado: WhatsApp no identificó el mensaje como enviado desde el número vinculado.');
+        return;
+      }
+      if (enviadoEn && cambioEn && enviadoEn < cambioEn) {
+        anotar?.('Ignorado: el comando llegó después de un cambio de estado más reciente.');
+        return;
+      }
       const pausado = comando === 'off';
       if (pausado !== !!grupo.hipismo_chat_en_pausa) {
         await db.query(

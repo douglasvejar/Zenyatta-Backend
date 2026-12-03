@@ -119,6 +119,7 @@ function estadoPublico(grupoId) {
     numero: enmascararNumero(s.numero),
     ultimo: s.ultimo || null,
     ultimoCorte: s.ultimoCorte || null,
+    ultimoControl: s.ultimoControl || null,
     // Diagnóstico (18-11-2026): ¿WhatsApp le entrega eventos a este número? ¿se reconecta seguido?
     eventos: s.eventos || 0, ultimoEvento: s.ultimoEvento || null, conectadoEn: s.conectadoEn || null, reconexiones: s.reconexiones || 0, ultimoCodigo: s.ultimoCodigo || null,
     esperandoTurno: !s.turno, refrescos: s.refrescos || 0, ultimoRefresco: s.ultimoRefresco || null, flushForzados: s.flushForzados || 0, sinBuffer: !!s.sinBuffer,
@@ -170,15 +171,17 @@ async function manejarMensaje(grupoId, sock, msg, tipo) {
   const remoteJid = msg && msg.key && msg.key.remoteJid;
   const s = sesiones.get(String(grupoId));
   const texto = extraerTexto(msg);
-  const esCorte = /^(?:corte|totales)$/i.test(texto?.trim() || '');
+  const esCorte = /^(?:corte|totales|act)$/i.test(texto?.trim() || '');
+  const esControl = /^(?:on|off)$/i.test(texto?.trim() || '');
   const diagnostico = { en: new Date().toISOString(), chat: remoteJid };
   const anotar = (motivo) => {
     if (!s) return;
     s.ultimo = { ...diagnostico, motivo };
     if (esCorte) s.ultimoCorte = s.ultimo;
+    if (esControl) s.ultimoControl = s.ultimo;
   };
   if (!remoteJid || !String(remoteJid).endsWith('@g.us')) { anotar('Ignorado: es un chat privado, no un grupo'); return; }
-  if (esCorte) anotar('Corte recibido. Verificando el chat y el remitente…');
+  if (esCorte || esControl) anotar('Comando recibido. Verificando el chat y el remitente…');
   // messageStubType 2 = CIPHERTEXT: WhatsApp entregó el mensaje pero esta sesión no pudo descifrarlo (llaves guardadas dañadas o incompletas).
   if (!texto && msg && msg.messageStubType === 2) {
     console.error('[whatsappSesionesGrupo] Grupo ' + grupoId + ': NO se pudo descifrar un mensaje de ' + remoteJid + ' (' + ((msg.messageStubParameters || [])[0] || 'sin detalle') + ').');
@@ -201,7 +204,7 @@ async function manejarMensaje(grupoId, sock, msg, tipo) {
     const ayudas = deps.ayudasBot()(sock, msg);
     await deps.intentar({ sock, msg, remoteJid, texto, grupoId, ayudas, anotar, recuperado, recibidoEn: ahora });
   } catch (e) {
-    if (esCorte) anotar('Error al procesar el corte: ' + e.message);
+    if (esCorte || esControl) anotar('Error al procesar el comando. Consulta el registro del servidor.');
     console.error('[whatsappSesionesGrupo] Error al procesar un mensaje del grupo ' + grupoId + ':', e);
   }
 }

@@ -1784,6 +1784,7 @@
                 </div>
                 <p id="wpPropioEstado" class="sa-wa-status" role="status"></p>
                 <p id="wpPropioUltimoCorte" hidden></p>
+                <p id="wpPropioRecepcion" hidden></p>
               </section>
 
               <section id="wpPropioCaja" class="sa-wa-card">
@@ -4592,6 +4593,8 @@ async function wpPropioCargar() {
   const guardar = document.getElementById('wpPropioBtnGuardar');
   const ultimoCorte = document.getElementById('wpPropioUltimoCorte');
   ultimoCorte.hidden = true;
+  const recepcion = document.getElementById('wpPropioRecepcion');
+  recepcion.hidden = true;
   lista.querySelectorAll('[data-chat]').forEach(el => el.remove());
   document.getElementById('wpPropioSinChats').hidden = true;
   estado.textContent = 'Consultando conexión…';
@@ -4673,12 +4676,18 @@ async function wpPropioCargar() {
       lista.append(fila);
     }
     estado.textContent = data.conectado ? 'Número conectado · ' + (data.numero || 'WhatsApp') : 'Pendiente de vincular desde el portal del grupo.';
-    ultimoCorte.hidden = !data.ultimoCorte;
-    if (data.ultimoCorte) {
-      const { en, chat, motivo } = data.ultimoCorte;
-      const hora = new Date(en).toLocaleTimeString('es-VE', { timeZone: 'America/Caracas' });
-      ultimoCorte.textContent = 'Último corte · ' + hora + ' · ' + (chats.get(chat) || chat) + ' · ' + motivo;
-    }
+    const horaLocal = fecha => new Date(fecha).toLocaleString('es-VE', { timeZone: 'America/Caracas' });
+    const resumenComando = (titulo, comando) => comando
+      ? titulo + ' · ' + horaLocal(comando.en) + ' · ' + (chats.get(comando.chat) || comando.chat || 'Chat desconocido') + ' · ' + comando.motivo
+      : titulo + ' · Sin registro en esta sesión';
+    ultimoCorte.hidden = !data.conectado && !data.ultimoCorte;
+    ultimoCorte.textContent = resumenComando('Último corte', data.ultimoCorte);
+    recepcion.hidden = !data.conectado;
+    recepcion.textContent = (data.ultimoEvento
+      ? 'Última recepción de WhatsApp · ' + horaLocal(data.ultimoEvento.en)
+      : 'WhatsApp aún no entregó mensajes desde la última conexión')
+      + '\n' + resumenComando('Último ON/OFF', data.ultimoControl);
+    recepcion.style.whiteSpace = 'pre-line';
     filtrarChatsWhatsapp();
     refrescar.disabled = guardar.disabled = false;
   } catch (e) {
