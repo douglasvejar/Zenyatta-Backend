@@ -25,6 +25,7 @@ let MAPA_ID_EQUIPOS_MLB = {};
 // quedan como arrays vacíos hasta que se conecte su API — mientras tanto
 // el campo simplemente no sugiere nada para esos 2 (no rompe nada, el
 // grupo puede seguir escribiendo el nombre a mano).
+const FUENTE_CATALOGO_EQUIPOS = {};
 let NOMBRES_OFICIALES_POR_DEPORTE = { mlb: [], nfl: [], nhl: [], soccer: [] };
 let ULTIMO_PLANO_WHATSAPP = null; // { fecha, grupos: [{ cliente, boletos: [...] }] }
 let ULTIMOS_TICKETS = []; // último resultado de /api/sabana/procesar, para los botones "Debug"
@@ -2858,8 +2859,11 @@ async function cargarNombresOficialesDeporte(deporte) {
   try {
     const data = await api('/api/equipos/nombres-oficiales/' + deporte);
     NOMBRES_OFICIALES_POR_DEPORTE[deporte] = (data && data.nombres) || [];
+    FUENTE_CATALOGO_EQUIPOS[deporte] = data?.fuente || '';
     actualizarDatalistEquiposOficiales();
   } catch (e) {
+    FUENTE_CATALOGO_EQUIPOS[deporte] = 'error';
+    actualizarDatalistEquiposOficiales();
     console.error('No se pudo cargar la lista de equipos de ' + deporte + ':', e);
   }
 }
@@ -2894,10 +2898,12 @@ function actualizarDatalistEquiposOficiales() {
 
   const ayuda = document.getElementById('ayudaNombreOficialEquipo');
   if (ayuda) {
-    if (nombres.length > 0) {
-      ayuda.textContent = '💡 El campo "Nombre Oficial API" te sugiere los ' + nombres.length + ' equipos reales de ' + NOMBRE_LARGO_DEPORTE(deporte) + ' mientras escribes, para que no se desalinee con la API.';
+    const fuente = FUENTE_CATALOGO_EQUIPOS[deporte];
+    if (nombres.length) {
+      const aviso = fuente === 'respaldo' || fuente === 'mixta' ? ' Incluye equipos del catálogo de Ludox.' : '';
+      ayuda.textContent = 'Escribe para ver sugerencias de ' + NOMBRE_LARGO_DEPORTE(deporte) + '.' + aviso;
     } else {
-      ayuda.textContent = '💡 Este deporte todavía no tiene su API conectada, así que no hay sugerencias todavía — puedes escribir el nombre oficial a mano, y va a quedar guardado listo para cuando se conecte.';
+      ayuda.textContent = 'Las sugerencias no están disponibles en este momento. Puedes escribir el nombre oficial del equipo.';
     }
   }
 }

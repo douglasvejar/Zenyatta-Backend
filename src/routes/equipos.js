@@ -8,6 +8,38 @@ const express = require('express');
 const db = require('../db');
 const { requiereGrupo, requierePermiso } = require('../middleware/auth');
 const asyncHandler = require('../middleware/asyncHandler');
+const { DICCIONARIO_EQUIPOS_BASE } = require('../services/diccionarioEquipos');
+const { LIGAS_SOCCER } = require('../services/soccerApi');
+
+const catalogosEspn = new Map();
+const deportesConRespaldo = new Set(['nhl', 'soccer']);
+
+function cargarCatalogoEspn(deporte) {
+  const guardado = catalogosEspn.get(deporte);
+  if (guardado && guardado.vence > Date.now()) return guardado.resultado;
+  const rutas = deporte === 'nhl' ? ['hockey/nhl/teams?limit=40']
+    : LIGAS_SOCCER.map(liga => 'soccer/' + liga.slug + '/teams?limit=50');
+  const resultado = Promise.allSettled(rutas.map(async ruta => {
+    const r = await fetch('https://site.api.espn.com/apis/site/v2/sports/' + ruta, { signal: AbortSignal.timeout(4500) });
+    if (!r.ok) throw new Error('ESPN HTTP ' + r.status);
+    const json = await r.json();
+    const nombres = (json.sports || []).flatMap(sport => sport.leagues || [])
+      .flatMap(liga => liga.teams || []).map(e => e.team?.displayName).filter(Boolean);
+    if (!nombres.length) throw new Error('ESPN devolvió un catálogo vacío');
+    return nombres;
+  })).then(respuestas => {
+    const nombresEspn = respuestas.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+    const incompleto = respuestas.some(r => r.status === 'rejected');
+    const respaldo = incompleto ? Object.values(DICCIONARIO_EQUIPOS_BASE).flat()
+      .filter(e => e.deporte === deporte).map(e => e.nombre) : [];
+    const nombres = [...new Set([...nombresEspn, ...respaldo])].sort((a, b) => a.localeCompare(b, 'es'));
+    const fuente = incompleto ? (nombresEspn.length ? 'mixta' : 'respaldo') : 'espn';
+    catalogosEspn.set(deporte, { vence: Date.now() + (incompleto ? 60_000 : 30 * 60_000), resultado: { deporte, nombres, fuente } });
+    return { deporte, nombres, fuente };
+  });
+  catalogosEspn.set(deporte, { vence: Date.now() + 10_000, resultado });
+  return resultado;
+}
 
 const router = express.Router();
 router.use(requiereGrupo);
@@ -34,6 +66,7 @@ router.get('/', asyncHandler(async (req, res) => {
 // Vivo para traer el marcador de NFL/NHL/fútbol.
 router.get('/nombres-oficiales/:deporte', asyncHandler(async (req, res) => {
   const deporte = (req.params.deporte || '').toLowerCase();
+  if (deportesConRespaldo.has(deporte)) return res.json(await cargarCatalogoEspn(deporte));
   let nombres = [];
   try {
     if (deporte === 'mlb') {
@@ -42,11 +75,6 @@ router.get('/nombres-oficiales/:deporte', asyncHandler(async (req, res) => {
       nombres = (json.teams || []).map(t => t.name).filter(Boolean);
     } else if (deporte === 'nfl') {
       const r = await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams?limit=40');
-      const json = await r.json();
-      const equipos = (json.sports && json.sports[0] && json.sports[0].leagues && json.sports[0].leagues[0] && json.sports[0].leagues[0].teams) || [];
-      nombres = equipos.map(e => e.team && e.team.displayName).filter(Boolean);
-    } else if (deporte === 'nhl') {
-      const r = await fetch('https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/teams?limit=40');
       const json = await r.json();
       const equipos = (json.sports && json.sports[0] && json.sports[0].leagues && json.sports[0].leagues[0] && json.sports[0].leagues[0].teams) || [];
       nombres = equipos.map(e => e.team && e.team.displayName).filter(Boolean);
@@ -98,28 +126,6 @@ router.get('/nombres-oficiales/:deporte', asyncHandler(async (req, res) => {
       equiposDe(resFbs).forEach(e => { const n = e.team && e.team.displayName; if (n) setNombresNcaaf.add(n); });
       equiposDe(resFcs).forEach(e => { const n = e.team && e.team.displayName; if (n) setNombresNcaaf.add(n); });
       nombres = Array.from(setNombresNcaaf);
-    } else if (deporte === 'soccer') {
-      // Fútbol no es UNA liga — son las competiciones de LIGAS_SOCCER
-      // (soccerApi.js, 13 desde que se agregó la Eredivisie el
-      // 20-09-2026). Se piden todas EN PARALELO y se combinan/deduplican
-      // en una sola lista alfabética — mismo espíritu que ya usa
-      // obtenerResultadosSoccer() para los resultados en vivo.
-      const { LIGAS_SOCCER } = require('../services/soccerApi');
-      const respuestas = await Promise.all(LIGAS_SOCCER.map(liga =>
-        fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + liga.slug + '/teams?limit=50')
-          .then(r => r.json())
-          .catch(() => null)
-      ));
-      const setNombres = new Set();
-      respuestas.forEach(json => {
-        if (!json) return;
-        const equipos = (json.sports && json.sports[0] && json.sports[0].leagues && json.sports[0].leagues[0] && json.sports[0].leagues[0].teams) || [];
-        equipos.forEach(e => {
-          const nombre = e.team && e.team.displayName;
-          if (nombre) setNombres.add(nombre);
-        });
-      });
-      nombres = Array.from(setNombres);
     }
     // Cualquier otro deporte sin API conectada: `nombres` se queda en []
     // a propósito, no es un error.
