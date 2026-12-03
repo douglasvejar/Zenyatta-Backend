@@ -555,13 +555,13 @@ async function enviar(s, texto, op) {
 }
 
 // Manda una imagen (PNG) al grupo con su pie de foto. Devuelve true si salió.
-async function enviarImagen(s, png, pie) {
+async function enviarImagen(s, png, pie, limiteMs) {
   if (s.pausado) return false;
   try {
-    const enviado = await conLimiteWhatsApp(s.sock.sendMessage(s.jid, { image: png, caption: pie || '' }), 'enviar la imagen');
+    const enviado = await conLimiteWhatsApp(s.sock.sendMessage(s.jid, { image: png, caption: pie || '' }), 'enviar la imagen', limiteMs);
     const id = enviado && enviado.key && enviado.key.id;
     if (id) { enviadosPorElBot.add(id); if (enviadosPorElBot.size > 500) enviadosPorElBot.delete(enviadosPorElBot.values().next().value); }
-    return true;
+    return !!id;
   } catch (e) {
     console.error('[hipismoChat] No se pudo enviar la imagen en el grupo ' + s.jid + ':', e.message);
     return false;
@@ -663,30 +663,58 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
       await enviar(control, pausado ? '😴 LudoXbot2.0 se va a descansar. Escribe ON para que vuelva a trabajar.' : '✅ LudoXbot2.0 está activo y listo para trabajar.', { citarId: idMsg });
       return;
     }
-    if (grupoId && (grupo.hipismo_chat_en_pausa || (enviadoEn && cambioEn && enviadoEn < cambioEn))) {
-      if (anotar) anotar(grupo.hipismo_chat_en_pausa ? 'Bot IA en pausa' : 'Ignorado: mensaje anterior al último ON');
-      return;
-    }
     const config = grupo.configuracion_chat;
-    if (grupoId && config?.funciones.includes('totalesAdministrativo') && /^(?:act|corte|totales)$/.test(comando)) {
+    const totalesHabilitados = config?.funciones.includes('totalesAdministrativo');
+    if (grupoId && (/^(?:corte|totales)$/.test(comando) || (comando === 'act' && totalesHabilitados))) {
+      if (enviadoEn && cambioEn && enviadoEn < cambioEn) return;
       const autor = msg.key?.participant || remoteJid;
       const destino = { sock, jid: remoteJid, avisos: new Map(), mensajes: new Map([[idMsg, msg]]), anotarActual: anotar };
+      const citar = { citarId: idMsg };
+      let autorReal = autor;
       try {
-        const autorizado = await conLimiteWhatsApp(ayudas.esAdministradorDelChat?.(autor, fromMe) ?? false, 'verificar al administrador');
-        if (!autorizado) return;
+        if (!fromMe && ayudas.resolverRemitente) {
+          autorReal = await conLimiteWhatsApp(ayudas.resolverRemitente(autor), 'identificar al administrador') || autor;
+        }
+      } catch (e) {
+        if (anotar) anotar('No se pudo resolver el número del administrador: ' + e.message);
+      }
+      let autorizado = false;
+      try {
+        autorizado = await conLimiteWhatsApp(ayudas.esAdministradorDelChat?.(autorReal, fromMe) ?? false, 'verificar al administrador');
+      } catch (e) {
+        if (anotar) anotar('No se pudo verificar al administrador de WhatsApp: ' + e.message);
+      }
+      if (!autorizado) {
+        if (anotar) anotar('Corte ignorado: WhatsApp no confirmó que quien escribió sea administrador del chat');
+        return;
+      }
+      if (!totalesHabilitados) {
+        await enviar(destino, '⚠️ Activa «Envío de totales administrativo» para este chat en Súper-admin y vuelve a escribir CORTE.', citar);
+        return;
+      }
+      if (grupo.hipismo_chat_en_pausa) {
+        await enviar(destino, '😴 LudoXbot2.0 está en pausa. Actívalo con ON desde el número vinculado y vuelve a escribir CORTE.', citar);
+        return;
+      }
+      try {
         const fotos = await ext.generarFotosBalance(grupo.id, grupo.nombre);
         if (!fotos.length) throw new Error('No se generó la imagen');
         for (let i = 0; i < fotos.length; i++) {
           const pie = i === fotos.length - 1
             ? '*ASI VAMOS, SI HAY ALGUNA DIFERENCIA O NECESITA ALGUN DETALLADO AVISAR, GRACIAS 💰💵🏇🏇*'
             : '';
-          if (!await enviarImagen(destino, fotos[i], pie)) throw new Error('No se confirmó el envío de la imagen');
+          if (!await enviarImagen(destino, fotos[i], pie, 30_000)) throw new Error('No se confirmó el envío de la imagen');
         }
         if (anotar) anotar('Balance General administrativo enviado');
       } catch (e) {
         if (anotar) anotar('No se pudo enviar el Balance General administrativo: ' + e.message);
         else console.warn('[hipismoChat] No se pudo enviar el Balance General:', e.message);
+        await enviar(destino, '⚠️ No pude enviar la imagen del Balance General. Intenta de nuevo con CORTE.', citar);
       }
+      return;
+    }
+    if (grupoId && (grupo.hipismo_chat_en_pausa || (enviadoEn && cambioEn && enviadoEn < cambioEn))) {
+      if (anotar) anotar(grupo.hipismo_chat_en_pausa ? 'Bot IA en pausa' : 'Ignorado: mensaje anterior al último ON');
       return;
     }
     if (config && !config.funciones.some(f => f !== 'control' && f !== 'bitacora' && f !== 'pozosAdministrativo' && f !== 'totalesAdministrativo')) return;

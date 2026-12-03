@@ -720,7 +720,13 @@ const textoDe = e => e.contenido.text;
     const pedirBalance = (jid, palabra, autorizado) => {
       const msg = mT('ADMIN', palabra, null, ahora + 10);
       msg.key.remoteJid = jid;
-      const ayudas = { resolverRemitente: async jid => jid, esAdministrador: async () => false, esAdministradorDelChat: async () => autorizado };
+      const telefonoConfirmado = '11122233344@s.whatsapp.net';
+      msg.key.participant = '99988877766@lid';
+      const ayudas = {
+        resolverRemitente: async () => telefonoConfirmado,
+        esAdministrador: async () => false,
+        esAdministradorDelChat: async jid => autorizado && jid === telefonoConfirmado
+      };
       return glue.intentar({ sock, msg, grupoId: G, remoteJid: jid, texto: palabra, ayudas });
     };
     await pedirBalance(nacionales, 'totales', false);
@@ -733,6 +739,16 @@ const textoDe = e => e.contenido.text;
         'el comando ' + palabra.trim() + ' envía la foto con el mensaje en negrita');
     }
     check(balancesPedidos === 3, 'cada comando autorizado calcula el balance una vez');
+    await pedirBalance(americanas, 'corte', true);
+    check(ultimo().jid === americanas && /Activa «Envío de totales administrativo»/.test(textoDe(ultimo())),
+      'el administrador recibe instrucciones si la función está apagada en ese chat');
+    GRUPO.hipismo_chat_en_pausa = true;
+    await pedirBalance(nacionales, 'corte', true);
+    check(/está en pausa/.test(textoDe(ultimo())) && balancesPedidos === 3, 'el bot explica la pausa sin calcular ni mostrar el balance');
+    GRUPO.hipismo_chat_en_pausa = false;
+    glue._ext.generarFotosBalance = async () => { throw new Error('Fallo de prueba'); };
+    await pedirBalance(nacionales, 'corte', true);
+    check(/No pude enviar la imagen/.test(textoDe(ultimo())), 'el bot confirma en el chat si falla la generación de la foto');
   }
   console.log('\n' + pasaron + ' OK, ' + fallaron + ' fallaron.');
   process.exit(fallaron ? 1 : 0);
