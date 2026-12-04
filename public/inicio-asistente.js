@@ -103,6 +103,10 @@
     return fila;
   }
 
+  asistente.querySelector('[data-enfocar-chat]').addEventListener('click', () => entrada.focus());
+  asistente.querySelector('[data-contactar-equipo]').addEventListener('click', () => abrirContacto('contacto'));
+  document.getElementById('asistenteCorreo').href = document.getElementById('canalEmail').href;
+
   asistente.querySelectorAll('[data-pregunta]').forEach(boton => boton.addEventListener('click', () => {
     if (enviar.disabled) return;
     entrada.value = boton.dataset.pregunta;
