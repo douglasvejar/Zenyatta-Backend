@@ -242,8 +242,9 @@
     position: relative; isolation: isolate; display: grid; align-items: stretch;
     grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr);
     gap: 0; margin: clamp(20px, 4vw, 48px) 0 34px;
-    border: 1px solid #d5dbec; border-radius: 30px; overflow: hidden;
-    background: #fffdf8; color: #111a3b;
+    border: 1px solid #40588f; border-radius: 28px; overflow: hidden;
+    background: linear-gradient(135deg, #141d3e 4%, #0a112a 70%); color: #f5f8ff;
+    box-shadow: 0 30px 85px -42px #000;
     --inicio-ritmo: cubic-bezier(.22, 1, .36, 1);
   }
   .inicio-intro { position: relative; z-index: 1; padding: clamp(30px, 5.5vw, 75px); }
@@ -252,58 +253,62 @@
     letter-spacing: -.04em; text-wrap: balance;
   }
   .inicio-presentacion h1 { font-size: clamp(34px, 4.8vw, 60px); }
-  .inicio-presentacion h1 span { display: block; color: #2448db; margin-top: .12em; }
+  .inicio-presentacion h1 span { display: block; color: #9ccfff; margin-top: .12em; }
   .inicio-presentacion p {
     max-width: 43ch; margin: 22px 0 26px; text-wrap: pretty;
-    color: #414d6a; font-size: clamp(16px, 1.6vw, 18px); line-height: 1.6;
+    color: #c6d4ed; font-size: clamp(16px, 1.6vw, 18px); line-height: 1.6;
   }
   .inicio-presentacion .botonera { justify-content: flex-start; }
   .inicio-presentacion .btn-portal { min-height: 48px; padding: 12px 17px; }
   .inicio-rutas {
     position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: end;
-    gap: 10px; min-height: 425px; padding: clamp(20px, 3.5vw, 38px); background: #1c3bd7;
+    gap: 8px; min-height: 480px; padding: clamp(18px, 3vw, 30px); background: #111f55;
     color: #fff;
   }
   .inicio-rutas::before {
     content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
     background:
-      radial-gradient(ellipse at var(--inicio-x, 68%) var(--inicio-y, 18%), #a1c6ff70 0, transparent 56%),
-      linear-gradient(165deg, #294fe6 2%, #142ab0 89%);
+      radial-gradient(ellipse at var(--inicio-x, 62%) var(--inicio-y, 36%), #637cff79 0, transparent 58%),
+      repeating-linear-gradient(90deg, #acc7ff16 0 1px, transparent 1px 38px),
+      linear-gradient(148deg, #202e73, #131d49 65%, #0c1534);
   }
-  .inicio-carriles {
-    pointer-events: none; position: absolute; z-index: -1; display: grid;
-    align-content: start; gap: 14px; inset: -33% -18% 25% -6%;
-    transform: rotate(-21deg);
+  .inicio-orbita {
+    pointer-events: none; position: absolute; z-index: -1; inset: 4% 8% 25%;
+    display: grid; place-items: center;
   }
-  .inicio-carriles i {
-    display: block; height: 42px; width: 118%; border: 1px solid #d5e7ff76;
-    border-inline: 0; border-radius: 45%; transform: translateX(-6%);
+  .inicio-orbita i {
+    position: absolute; width: 89%; aspect-ratio: 1; border-radius: 50%;
+    border: 1px solid #9dbbff4d; transform: rotateX(56deg) rotateZ(-24deg);
   }
-  .inicio-carriles i:nth-child(2) { transform: translateX(5%); border-color: #d5e7ffa0; }
-  .inicio-carriles i:nth-child(3) { transform: translateX(10%); }
-  .inicio-carriles i:nth-child(4) { transform: translateX(18%); }
+  .inicio-orbita i:nth-child(2) { width: 72%; border-color: #94d9ff70; }
+  .inicio-orbita i:nth-child(3) { width: 54%; border-color: #b298ff76; }
+  .inicio-mascota {
+    display: block; width: min(84%, 280px); height: clamp(180px, 23vw, 300px);
+    margin: 0 auto 10px; object-fit: contain;
+    filter: drop-shadow(0 18px 32px #060f34ac);
+  }
   .inicio-ruta {
     display: flex; gap: 12px; align-items: center; justify-content: space-between;
-    min-height: 66px; padding: 12px 17px; border: 1px solid #b6c5ff85; border-radius: 12px;
-    background: #10268bc2; color: white; text-decoration: none;
-    font: 650 clamp(19px, 2.4vw, 28px)/1.12 Outfit, sans-serif;
+    min-height: 54px; padding: 12px 17px; border: 1px solid #b6c5ff85; border-radius: 12px;
+    background: #0d173acc; color: white; text-decoration: none;
+    font: 650 clamp(17px, 2vw, 23px)/1.12 Outfit, sans-serif;
     transition: transform 180ms var(--inicio-ritmo), background-color 180ms ease-out;
   }
-  .inicio-ruta:hover { background: #101f72; transform: translateX(3px); }
+  .inicio-ruta:hover { background: #2b4b9b; transform: translateX(3px); }
   .inicio-ruta:active { transform: scale(.985); }
   .inicio-ruta span { font-size: 23px; }
-  .inicio-demostracion { padding: clamp(18px, 4vw, 42px); background: #eaf0ff; border-radius: 24px; margin-bottom: 34px; }
+  .inicio-demostracion { padding: clamp(18px, 4vw, 42px); background: #121b36; border: 1px solid #334775; border-radius: 24px; margin-bottom: 34px; }
   .inicio-demostracion .inicio-seccion-titulo { margin-bottom: 18px; }
   @media (prefers-reduced-motion: no-preference) {
-    .inicio-carriles { animation: inicio-pista 900ms var(--inicio-ritmo) both; }
+    .inicio-mascota, .inicio-orbita { animation: inicio-pista 650ms var(--inicio-ritmo) both; }
   }
   @keyframes inicio-pista {
-    from { opacity: .25; transform: translateX(-11%) rotate(-25deg); }
-    to { opacity: 1; transform: rotate(-21deg); }
+    from { opacity: .5; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
   }
   @media (max-width: 740px) {
     .inicio-presentacion { grid-template-columns: minmax(0, 1fr); border-radius: 20px; }
-    .inicio-rutas { min-height: 230px; }
+    .inicio-rutas { min-height: 0; }
     .inicio-demostracion { border-radius: 18px; }
   }
   .inicio-matrix {
@@ -314,7 +319,7 @@
   .inicio-matrix span {
     align-self: start; justify-self: center; writing-mode: vertical-rl; text-orientation: upright;
     font: 600 13px/1 ui-monospace, monospace; letter-spacing: .28em;
-    color: #3074e3; opacity: .31;
+    color: #75b4ff; opacity: .29;
     animation: inicio-matrix-caida var(--duracion) linear var(--retardo) infinite;
   }
   .inicio-matrix span:nth-child(-n+7) { opacity: .12; }
@@ -396,16 +401,9 @@
   .inicio-bot .botonera { justify-content: flex-start; }
   .inicio-bot .btn-portal { --modulo-acento: #a6f1d8; padding: 9px 13px; font-size: 14px; }
   .inicio-bot-robot { display: block; width: 100%; height: auto; max-height: 245px; object-fit: contain; }
-  .inicio-bot-robot.saludando { animation: inicio-bot-saludo 2.4s ease-in-out 2; transform-origin: 50% 80%; }
-  @keyframes inicio-bot-saludo {
-    0%, 100% { transform: translateY(0) rotate(0); }
-    30%, 70% { transform: translateY(-8px) rotate(-3deg); }
-    50% { transform: translateY(-4px) rotate(3deg); }
-  }
   @media (max-width: 420px) {
     .inicio-bot { grid-template-columns: minmax(0, 1fr) minmax(75px, 27%); }
   }
-  @media (prefers-reduced-motion: reduce) { .inicio-bot-robot.saludando { animation: none; } }
   .inicio-seccion { margin-top: 16px; padding-top: 24px; border-top: 1px solid #314155; scroll-margin-top: 80px; }
   .inicio-seccion-titulo { font-size: clamp(28px, 4vw, 44px); margin-bottom: 18px; }
   .inicio-productos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -646,28 +644,26 @@
   .overlay { z-index: 70; }
 
   :root {
-    --bg: #f3f5fc; --text: #111a3b; --text-dim: #455370;
-    --card: #fffdf8; --card-border: #d1d9ec;
+    --bg: #0a0e20; --text: #f5f8ff; --text-dim: #b6c4e0;
+    --card: #141d38; --card-border: #374a77;
   }
   body::before, body::after { content: none; }
-  .navbar { background: #f9fafff5; border-color: #d2daed; }
-  .navbar-link:hover { background: #e5ebfc; color: #162f98; }
-  .navbar-cta, .btn-entrar { color: #fff; background: #2448db; box-shadow: 0 8px 20px -9px #173eba9c; }
-  .navbar-cta:hover, .btn-entrar:hover { background: #1736bb; }
-  .navbar-acceso { color: #233b94; background: #eef2ff; border-color: #bac8ed; }
-  .navbar-acceso-grupo { color: #fff; background: #1b2853; border-color: #1b2853; }
-  .navbar-acceso:focus-visible, .inicio-presentacion :is(a, button):focus-visible { outline-color: #2448db; }
-  .inicio-presentacion .inicio-ruta:focus-visible { outline-color: #fff; }
-  .btn-secundario { color: #233b94; background: #f4f6ff; border-color: #bbc9ec; }
-  .inicio-bot { background: #18287a; border-color: #283eac; }
+  .navbar { background: #0e152cf5; border-color: #2e3e65; }
+  .navbar-link:hover { background: #233456; color: #eff6ff; }
+  .navbar-cta, .btn-entrar { color: #0a1831; background: #a5d6ff; box-shadow: 0 8px 20px -9px #638effa6; }
+  .navbar-cta:hover, .btn-entrar:hover { background: #c1e4ff; }
+  .navbar-acceso { color: #d5e3ff; background: #172448; border-color: #4b659b; }
+  .navbar-acceso-grupo { color: #eff6ff; background: #304c87; border-color: #5777b5; }
+  .navbar-acceso:focus-visible, .inicio-presentacion :is(a, button):focus-visible { outline-color: #a5d6ff; }
+  .btn-secundario { color: #deebff; background: #192747; border-color: #4b659b; }
+  .inicio-bot { background: #18265a; border-color: #405a96; }
   .inicio-bot h2 { color: #f5f7ff; }
   .inicio-bot .inicio-demo { color: #fff; border-color: #9fafe9; }
-  .inicio-seccion { border-color: #c8d2ea; }
-  .inicio-modulo { --modulo-acento: #2645b6; background: #fffdf8; border-color: #d1d9ec; }
-  .inicio-modulo h3 { color: #111a3b; }
-  .inicio-modulo p, .inicio-galeria-vista figcaption { color: #455370; }
-  .inicio-modulo .inicio-demo:hover { background: #eef2ff; }
-  .inicio-galeria-marco { background: #e7edfb; }
+  .inicio-seccion { border-color: #344975; }
+  .inicio-modulo { --modulo-acento: #add8ff; background: #151f3e; border-color: #3d5586; }
+  .inicio-modulo p, .inicio-galeria-vista figcaption { color: #c1cce3; }
+  .inicio-modulo .inicio-demo:hover { background: #243e6a; }
+  .inicio-galeria-marco { background: #0d1630; }
 </style>
 <script src="navidad.js"></script>
 </head>
@@ -726,7 +722,8 @@
         </div>
       </div>
       <div class="inicio-rutas">
-        <div class="inicio-carriles" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="inicio-orbita" aria-hidden="true"><i></i><i></i><i></i></div>
+        <img class="inicio-mascota" src="img/ludoxbot-de-pie.png" alt="LudoXbot2.0, el robot con IA de Ludox" width="480" height="640" fetchpriority="high">
         <a class="inicio-ruta" href="producto-hipico.html">Explorar Hipismo <span aria-hidden="true">↗</span></a>
         <a class="inicio-ruta" href="producto-deportes.html">Explorar Deportes <span aria-hidden="true">↗</span></a>
       </div>
@@ -758,7 +755,7 @@
           <a class="btn-portal inicio-demo" href="producto-hipico-ia.html#probar-bot">Ver el bot en WhatsApp →</a>
         </div>
       </div>
-      <img class="inicio-bot-robot" src="img/ludoxbot-de-pie.png" alt="LudoXbot2.0 de pie con el pulgar arriba" width="480" height="640" loading="lazy">
+      <img class="inicio-bot-robot" src="img/ludoxbot-chat-movil.jpg" alt="Demostración de LudoXbot2.0 en un chat de WhatsApp" width="480" height="853" loading="lazy">
     </section>
 
     <section class="inicio-seccion" aria-labelledby="tituloModulos">
@@ -936,18 +933,6 @@ document.querySelectorAll('[data-galeria]').forEach(galeria => {
     indicador.textContent = (actual + 1) + ' / ' + capturas.length;
   });
 });
-
-const robotInicio = document.querySelector('.inicio-bot-robot');
-if ('IntersectionObserver' in window) {
-  const observarSaludo = new IntersectionObserver(([entrada]) => {
-    if (!entrada.isIntersecting) return;
-    robotInicio.classList.add('saludando');
-    observarSaludo.disconnect();
-  }, { threshold: 0.25 });
-  observarSaludo.observe(robotInicio);
-} else {
-  robotInicio.classList.add('saludando');
-}
 
 const visualInicio = document.querySelector('.inicio-visual');
 const vistasInicio = visualInicio.querySelectorAll('[data-vista-inicio]');
