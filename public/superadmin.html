@@ -888,6 +888,17 @@
   .sa-wa-panel { display: grid; gap: 14px; }
   .sa-wa [hidden] { display: none; }
   .sa-wa-card { min-width: 0; padding: clamp(12px, 2vw, 20px); border: 1px solid var(--border-light); border-radius: 14px; background: var(--card); }
+  .sa-observaciones { display: grid; gap: 12px; margin-top: 14px; }
+  .sa-observacion { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border-light); border-radius: 12px; background: var(--card-2); }
+  .sa-observacion header, .sa-observacion footer { display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
+  .sa-observacion header { justify-content: space-between; }
+  .sa-observacion dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; margin: 0; }
+  .sa-observacion dt { font-weight: 700; font-size: 13px; }
+  .sa-observacion dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+  .sa-observacion code { display: block; border-radius: 6px; background: var(--card); padding: 7px 9px; white-space: normal; }
+  .sa-observacion label { display: grid; gap: 5px; font-weight: 600; }
+  .sa-observacion textarea { width: 100%; resize: vertical; }
+  .sa-observacion .sa-observacion-lectura { margin: 0; padding-left: 10px; border-left: 3px solid #6479d9; }
   .sa-wa-card h3 { margin: 0 0 6px; font-size: 16px; }
   .sa-wa-card p { margin: 6px 0 10px; color: var(--text-dim); font-size: 13px; }
   .sa-wa-card summary { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
@@ -1803,11 +1814,11 @@
                 </div>
               </section>
 
-              <details class="sa-wa-card" ontoggle="if (this.open) wpPropioObservaciones()">
+              <details class="sa-wa-card" id="wpPropioDiccionario" ontoggle="if (this.open) wpPropioObservaciones()">
                 <summary>Diccionario de jugadas observadas</summary>
                 <p>Revisa variantes de paradas, planos, pizarras y resultados publicados en texto. # representa un número y … indica texto omitido.</p>
                 <button type="button" class="btn-secundario" onclick="wpPropioObservaciones()">Actualizar variantes</button>
-                <div id="wpPropioObservaciones" aria-live="polite"></div>
+                <div id="wpPropioObservaciones" class="sa-observaciones"></div>
               </details>
 
               <details class="sa-wa-card" id="hipismoChatFormatoCaja">
@@ -4599,6 +4610,12 @@ async function wpPropioCargar() {
   const lista = document.getElementById('wpPropioChats');
   const refrescar = document.getElementById('wpPropioBtnRefrescar');
   const guardar = document.getElementById('wpPropioBtnGuardar');
+  const diccionario = document.getElementById('wpPropioDiccionario');
+  if (diccionario.dataset.grupo !== String(id)) {
+    diccionario.open = false;
+    diccionario.dataset.grupo = id;
+    document.getElementById('wpPropioObservaciones').replaceChildren();
+  }
   const ultimoCorte = document.getElementById('wpPropioUltimoCorte');
   ultimoCorte.hidden = true;
   const recepcion = document.getElementById('wpPropioRecepcion');
@@ -4723,6 +4740,24 @@ async function wpPropioRefrescar() {
   }
 }
 
+function lecturaObservacion(ejemplo, interpretacion) {
+  const [publicacion, respuesta] = ejemplo.split(' → ', 2);
+  if (/^Resultado publicado · /.test(publicacion)) {
+    return 'El resultado muestra el monto de la jugada y los importes positivos o negativos publicados para cada lado. La fórmula aplicada queda por confirmar.';
+  }
+  if (/^Plano publicado · /.test(publicacion)) return 'La línea muestra cómo presentan la jugada dentro del plano. Puedes aclarar qué significa su modalidad.';
+  if (/^Pizarra publicada · /.test(publicacion)) return 'El mensaje publica el orden de llegada de la carrera.';
+  const oferta = interpretacion || (/^consig(?:o|ue)\s/.test(publicacion)
+    ? '«Consigo» suele indicar que quien publica quiere dar o banquear. Revisa la modalidad y el orden de los números.'
+    : /^jueg(?:o|a|ar|ando)\s/.test(publicacion)
+      ? 'Quien publica parece ofrecer jugar. Revisa la modalidad y el orden de los números.'
+      : 'El mensaje citado es ambiguo. Falta confirmar si corresponde a una parada.');
+  const replica = respuesta === '#' ? 'La respuesta fue un número. Podría ser el monto que toman.'
+    : /^(?:jugo|jugue|j|todo)(?: todo)?$/.test(respuesta || '') ? 'La respuesta parece indicar que toman la parada.'
+      : 'Revisa qué significa la respuesta en el contexto de esta parada.';
+  return oferta + ' ' + replica;
+}
+
 async function wpPropioObservaciones() {
   const id = GRUPO_DETALLE_ID;
   const lista = document.getElementById('wpPropioObservaciones');
@@ -4733,24 +4768,82 @@ async function wpPropioObservaciones() {
     if (id !== GRUPO_DETALLE_ID) return;
     lista.textContent = observaciones.length ? '' : 'Todavía no hay variantes observadas.';
     for (const variante of observaciones) {
-      const fila = document.createElement('p');
-      fila.textContent = variante.ejemplo + ' · ' + variante.veces + ' observaciones ';
-      const boton = document.createElement('button');
-      boton.type = 'button';
-      boton.className = 'btn-secundario';
-      boton.textContent = variante.aprobado ? 'Volver a pendiente' : 'Aprobar variante';
-      boton.onclick = async () => {
-        boton.disabled = true;
+      const tarjetas = document.createElement('article');
+      tarjetas.className = 'sa-observacion';
+      const cabecera = document.createElement('header');
+      const tipo = document.createElement('strong');
+      const esPublicacion = /^(?:Plano publicado|Pizarra publicada|Resultado publicado) · /.test(variante.ejemplo);
+      tipo.textContent = esPublicacion ? variante.ejemplo.split(' · ')[0] : 'Parada y respuesta';
+      const estado = document.createElement('span');
+      estado.className = 'sa-wa-chip';
+      const aprobar = document.createElement('button');
+      const actualizarEstado = () => {
+        estado.textContent = (variante.aprobado ? 'Aprobada' : 'Por revisar') + ' · ' + variante.veces +
+          (variante.veces === 1 ? ' vez' : ' veces');
+        aprobar.textContent = variante.aprobado ? 'Volver a pendiente' : 'Aprobar significado';
+      };
+      actualizarEstado();
+      cabecera.append(tipo, estado);
+      const datos = document.createElement('dl');
+      const mostrarPatron = (titulo, valor) => {
+        const campo = document.createElement('div');
+        const nombre = document.createElement('dt');
+        const dato = document.createElement('dd');
+        const codigo = document.createElement('code');
+        nombre.textContent = titulo;
+        codigo.textContent = valor;
+        dato.append(codigo);
+        campo.append(nombre, dato);
+        datos.append(campo);
+      };
+      if (esPublicacion) {
+        mostrarPatron('Patrón publicado', variante.ejemplo.split(' · ')[1]);
+      } else {
+        const [parada, respuesta] = variante.ejemplo.split(' → ', 2);
+        mostrarPatron('Mensaje citado', parada);
+        if (respuesta) mostrarPatron('Respuesta observada', respuesta);
+      }
+      const lectura = document.createElement('p');
+      lectura.className = 'sa-observacion-lectura';
+      const tituloLectura = document.createElement('strong');
+      tituloLectura.textContent = 'Interpretación del bot';
+      lectura.append(tituloLectura, document.createElement('br'), lecturaObservacion(variante.ejemplo, variante.interpretacion));
+      const etiqueta = document.createElement('label');
+      etiqueta.textContent = 'Tu explicación o corrección';
+      const explicacion = document.createElement('textarea');
+      explicacion.rows = 2;
+      explicacion.maxLength = 600;
+      explicacion.placeholder = 'Aclara qué representan los números o qué quiso decir quien respondió.';
+      explicacion.value = variante.explicacion || '';
+      etiqueta.append(explicacion);
+      const acciones = document.createElement('footer');
+      const guardar = document.createElement('button');
+      guardar.textContent = 'Guardar explicación';
+      const aviso = document.createElement('span');
+      aviso.setAttribute('role', 'status');
+      const guardarRevision = async aprobado => {
+        guardar.disabled = aprobar.disabled = true;
+        aviso.textContent = 'Guardando…';
         try {
-          await apiSuperadmin(url + '/' + variante.id, { method: 'PATCH', body: JSON.stringify({ aprobado: !variante.aprobado }) });
-          if (id === GRUPO_DETALLE_ID) await wpPropioObservaciones();
+          await apiSuperadmin(url + '/' + variante.id, {
+            method: 'PATCH', body: JSON.stringify({ aprobado, explicacion: explicacion.value })
+          });
+          variante.aprobado = aprobado;
+          actualizarEstado();
+          aviso.textContent = 'Guardado.';
         } catch (e) {
-          if (id === GRUPO_DETALLE_ID) wpPropioMsg(e.message);
-          boton.disabled = false;
+          aviso.textContent = e.message;
+        } finally {
+          guardar.disabled = aprobar.disabled = false;
         }
       };
-      fila.append(boton);
-      lista.append(fila);
+      guardar.type = aprobar.type = 'button';
+      guardar.className = 'btn-secundario';
+      guardar.onclick = () => guardarRevision(variante.aprobado);
+      aprobar.onclick = () => guardarRevision(!variante.aprobado);
+      acciones.append(aprobar, guardar, aviso);
+      tarjetas.append(cabecera, datos, lectura, etiqueta, acciones);
+      lista.append(tarjetas);
     }
   } catch (e) {
     if (id === GRUPO_DETALLE_ID) lista.textContent = e.message;

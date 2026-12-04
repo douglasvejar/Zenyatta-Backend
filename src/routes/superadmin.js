@@ -670,19 +670,23 @@ router.get('/grupos/:id/whatsapp-propio', asyncHandler(async (req, res) => {
 
 router.get('/grupos/:id/whatsapp-propio/observaciones', asyncHandler(async (req, res) => {
   const { rows } = await db.query(
-    `SELECT id, ejemplo, veces, aprobado FROM hipismo_chat_observaciones
+    `SELECT id, ejemplo, veces, aprobado, interpretacion, explicacion FROM hipismo_chat_observaciones
       WHERE grupo_id = $1 ORDER BY aprobado, visto_en DESC LIMIT 100`, [req.params.id]
   );
   res.json({ observaciones: rows });
 }));
 
 router.patch('/grupos/:id/whatsapp-propio/observaciones/:observacion', asyncHandler(async (req, res) => {
-  if (!/^\d{1,18}$/.test(req.params.observacion) || typeof req.body?.aprobado !== 'boolean') {
-    return res.status(400).json({ error: 'Revisa la variante seleccionada.' });
+  const { aprobado, explicacion } = req.body || {};
+  if (!/^\d{1,18}$/.test(req.params.observacion) || typeof aprobado !== 'boolean' ||
+      (explicacion !== undefined && (typeof explicacion !== 'string' || explicacion.length > 600))) {
+    return res.status(400).json({ error: 'Revisa la variante y la explicación (hasta 600 caracteres).' });
   }
   const r = await db.query(
-    'UPDATE hipismo_chat_observaciones SET aprobado = $3 WHERE grupo_id = $1 AND id = $2',
-    [req.params.id, req.params.observacion, req.body.aprobado]
+    `UPDATE hipismo_chat_observaciones
+        SET aprobado = $3, explicacion = CASE WHEN $4::text IS NULL THEN explicacion ELSE NULLIF($4, '') END
+      WHERE grupo_id = $1 AND id = $2`,
+    [req.params.id, req.params.observacion, aprobado, explicacion?.trim() ?? null]
   );
   if (!r.rowCount) return res.status(404).json({ error: 'Variante no encontrada.' });
   res.json({ ok: true });

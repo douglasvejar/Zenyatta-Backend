@@ -730,7 +730,7 @@ const textoDe = e => e.contenido.text;
     check(enviados.length === antesDeObservar && !GRUPO.hipismo_chat_en_pausa && T.jugadas.length === jugadasAntesDeObservar,
       'observación ignora los comandos, no registra apuestas ni envía respuestas con otras funciones marcadas');
     check(observaciones.length === 1 && observaciones[0][2][0] === 'juego #x# con # doy a# … → aceptado'
-      && observaciones[0][3] !== ejemploCitado.key.id, 'observación registra un patrón sin nombres, montos ni ID original');
+      && observaciones[0][3] !== ejemploCitado.key.id && /no pudo validar la parada completa/.test(observaciones[0][4][0]), 'observación registra un patrón sin nombres, montos ni ID original');
 
     const planoObservado = 'La Rinconada, 4ta Carrera\nPizarra: .....\nTERCIOS\nJuega Pedro 10A8 (4x1) con 70 da Juan';
     const resultadoObservado = 'La Rinconada, 4ta Carrera\nPizarra: 4.1.8\nTERCIOS\n10A8 (4x1) con 70\nJuega Pedro $ +56\nConsigue Juan $ -56';

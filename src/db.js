@@ -127,7 +127,9 @@ create table if not exists hipismo_chat_observaciones (
   aprobado boolean not null default false,
   unique (grupo_id, chat_jid, ejemplo)
 );
-alter table hipismo_chat_observaciones enable row level security;`))
+alter table hipismo_chat_observaciones enable row level security;
+alter table hipismo_chat_observaciones add column if not exists explicacion text;
+alter table hipismo_chat_observaciones add column if not exists interpretacion text;`))
   .then(() => {
     const limpiarBitacora = () => pool.query(
       "DELETE FROM hipismo_chat_bitacora WHERE recibido_en < now() - interval '168 hours'"

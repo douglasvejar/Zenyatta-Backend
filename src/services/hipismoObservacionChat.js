@@ -48,24 +48,30 @@ function patronDeParada(texto, msg) {
   const respuesta = interpretarRespuesta(texto);
   const clara = /^(?:aceptad[oa]|confirmad[oa]|confirmo|rechazad[oa]|rechazo|anulad[oa])\s*[.!]?$/i.test(texto.trim());
   if (!respuesta && !clara) return null;
-  return plantilla(citado) + ' → ' + plantilla(texto);
+  const lecturaOferta = oferta?.ok
+    ? (oferta.lado === 'recibo' ? 'Quien publica ofrece dar o banquear.' : 'Quien publica ofrece jugar.') +
+      ' El intérprete reconoció la jugada y el monto.'
+    : 'El intérprete no pudo validar la parada completa' + (oferta?.motivo ? ' (' + oferta.motivo + ').' : '.');
+  return { ejemplo: plantilla(citado) + ' → ' + plantilla(texto), interpretacion: lecturaOferta };
 }
 
 async function observar({ grupoId, remoteJid, texto, msg }) {
   const mensajeId = msg.key?.id;
   if (!mensajeId) return;
-  const patrones = patronesDePlano(texto);
+  const patrones = patronesDePlano(texto).map(ejemplo => ({ ejemplo, interpretacion: null }));
   const parada = patronDeParada(texto, msg);
   if (parada) patrones.push(parada);
   if (!patrones.length) return;
   const huella = createHash('sha256').update(mensajeId).digest('hex');
   await db.query(
-    `INSERT INTO hipismo_chat_observaciones (grupo_id, chat_jid, ejemplo, ultimo_mensaje)
-     SELECT $1, $2, ejemplo, $4 FROM unnest($3::text[]) AS patrones(ejemplo)
+    `INSERT INTO hipismo_chat_observaciones (grupo_id, chat_jid, ejemplo, ultimo_mensaje, interpretacion)
+     SELECT $1, $2, ejemplo, $4, interpretacion
+       FROM unnest($3::text[], $5::text[]) AS patrones(ejemplo, interpretacion)
      ON CONFLICT (grupo_id, chat_jid, ejemplo) DO UPDATE
-     SET veces = hipismo_chat_observaciones.veces + 1, ultimo_mensaje = EXCLUDED.ultimo_mensaje, visto_en = now()
+     SET veces = hipismo_chat_observaciones.veces + 1, ultimo_mensaje = EXCLUDED.ultimo_mensaje, visto_en = now(),
+         interpretacion = COALESCE(EXCLUDED.interpretacion, hipismo_chat_observaciones.interpretacion)
      WHERE hipismo_chat_observaciones.ultimo_mensaje <> EXCLUDED.ultimo_mensaje`,
-    [grupoId, remoteJid, patrones, huella]
+    [grupoId, remoteJid, patrones.map(p => p.ejemplo), huella, patrones.map(p => p.interpretacion)]
   );
 }
 

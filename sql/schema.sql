@@ -2470,3 +2470,5 @@ create table if not exists hipismo_chat_observaciones (
   unique (grupo_id, chat_jid, ejemplo)
 );
 alter table hipismo_chat_observaciones enable row level security;
+alter table hipismo_chat_observaciones add column if not exists explicacion text;
+alter table hipismo_chat_observaciones add column if not exists interpretacion text;
