@@ -52,12 +52,13 @@ const deps = {
   intentar: (args) => require('./hipismoJugadasChatBot').intentar(args),
   ayudasBot: () => require('./whatsappBot').crearAyudasJugadasChat,
   alertar: (asunto, cuerpo) => require('./emailAlertas').enviarAlertaEmail(asunto, cuerpo).catch(() => {}),
-  // La sesión se guarda en la base de datos (sobrevive a reinicios sin necesitar un Volume en Railway). Si la tabla no existe o
-  // Baileys no trae las piezas, se usan archivos como antes.
+  // Un fallo temporal de la base debe reintentar la misma sesión, no crear un enlace vacío.
   crearAuth: async (id, baileys, dir) => {
     if (baileys.initAuthCreds && baileys.BufferJSON && baileys.proto) {
       try { return await whatsappAuthDb.authEnBaseDeDatos(db, 'grupo-' + String(id), baileys); }
-      catch (e) { console.error('[whatsappSesionesGrupo] No se pudo guardar la sesión del grupo ' + id + ' en la base de datos (¿corriste el SQL nuevo?), uso archivos:', e.message); }
+      catch (e) {
+        if (e.code !== '42P01' || !fs.existsSync(path.join(dir, 'creds.json'))) throw e;
+      }
     }
     return baileys.useMultiFileAuthState(dir);
   },
@@ -182,7 +183,14 @@ async function manejarMensaje(grupoId, sock, msg, tipo) {
   const anotar = (motivo) => {
     if (!s) return;
     s.ultimo = { ...diagnostico, motivo };
-    if (esCorte) s.ultimoCorte = s.ultimo;
+    if (esCorte) {
+      s.ultimoCorte = s.ultimo;
+      const etapa = motivo.startsWith('Balance General administrativo enviado') ? 'enviado'
+        : motivo.startsWith('Imagen del Balance General lista') ? 'subiendo imagen'
+          : motivo.startsWith('Corte autorizado') ? 'autorizado'
+            : motivo.startsWith('Comando recibido') ? 'recibido' : null;
+      if (etapa) console.info('[whatsappSesionesGrupo] Corte del grupo ' + grupoId + ': ' + etapa);
+    }
     if (esControl) s.ultimoControl = s.ultimo;
   };
   if (!remoteJid || !String(remoteJid).endsWith('@g.us')) { anotar('Ignorado: es un chat privado, no un grupo'); return; }
@@ -377,11 +385,12 @@ async function iniciarSesionInterna(grupoId) {
   console.log('[whatsappSesionesGrupo] Grupo ' + id + ': ' + (yaTeniaSesion ? 'retomando la sesión guardada (base de datos o carpeta ' + dir + ')' : 'sin sesión guardada (pedirá QR)'));
 
   let version;
-  try { version = (await fetchLatestBaileysVersion()).version; } catch (e) { /* se sigue con la versión que trae la librería */ }
+  try { version = (await fetchLatestBaileysVersion({ timeout: 5000 })).version; } catch (e) { /* se sigue con la versión que trae la librería */ }
 
   // Sin sincronizar historial (19-11-2026): Baileys, al reconectar una sesión ya guardada, RETIENE todos los mensajes en un buffer
   // hasta terminar de sincronizar; si esa sincronización se queda colgada, el buffer no se libera nunca y WhatsApp aparece
   // "Conectado" pero messages.upsert jamás se dispara (justo el síntoma de "0 mensajes"). El bot no necesita el historial.
+  if (s.gen !== gen || s.cerrando) return null;
   const sock = makeWASocket({ auth: state, version, syncFullHistory: false, shouldSyncHistoryMessage: () => false });
   s.sock = sock;
   // SIN BUFFER (19-11-2026): Baileys retiene los mensajes (ev.buffer) mientras procesa cada notificación y, tras reconectar, hasta

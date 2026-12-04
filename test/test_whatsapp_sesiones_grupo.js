@@ -67,6 +67,7 @@ let pasaron = 0, fallaron = 0;
 const check = (c, m) => { if (c) { pasaron++; console.log('OK:', m); } else { fallaron++; console.error('FALLÓ:', m); } };
 
 // ---------- Baileys falso ----------
+const crearAuthReal = gestor._deps.crearAuth;
 const socks = [];
 function makeWASocket(args) {
   const handlers = {};
@@ -111,6 +112,20 @@ const realClearTimeout = global.clearTimeout;
 global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.limpiado = true; return; } return realClearTimeout(t); };
 
 (async () => {
+  let usoArchivos = false;
+  await assertAuthNoSeReemplaza();
+  async function assertAuthNoSeReemplaza() {
+    try {
+      await crearAuthReal(G, {
+        initAuthCreds: () => ({}), BufferJSON: {}, proto: {},
+        useMultiFileAuthState: async () => { usoArchivos = true; }
+      }, base);
+      check(false, 'el fallo al leer credenciales debe propagarse');
+    } catch (e) {
+      check(!usoArchivos && /consulta no prevista/.test(e.message),
+        'si no se pueden leer las credenciales, el bot reintenta sin crear otra sesión');
+    }
+  }
   // ----- utilidades -----
   check(gestor.carpetaDeSesion(G).startsWith(path.join(base, 'grupos')), 'la sesión de cada grupo vive en <carpeta>/grupos/grupo-<id>');
   check(!gestor.carpetaDeSesion('../../etc').includes('..'), 'el id del grupo no puede escapar de la carpeta');
