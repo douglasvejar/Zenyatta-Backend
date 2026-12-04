@@ -25,8 +25,13 @@ const T = {
 let contador = 0;
 const estadosPendientes = new Map();
 const bitacoraBot = [];
+const observaciones = [];
 function consulta(text, params) {
   const sql = text.replace(/\s+/g, ' ').trim();
+  if (/^INSERT INTO hipismo_chat_observaciones/i.test(sql)) {
+    observaciones.push(params);
+    return { rows: [] };
+  }
   if (/^SELECT estado FROM hipismo_chat_pendientes/i.test(sql)) {
     const estado = estadosPendientes.get(params.slice(0, 2).join('|'));
     return { rows: estado ? [{ estado: JSON.parse(estado) }] : [] };
@@ -710,6 +715,22 @@ const textoDe = e => e.contenido.text;
     await enviarPrueba(nacionales, 'on', ahora + 9, true);
     check(!GRUPO.hipismo_chat_en_pausa && ultimo().jid === nacionales && /listo para trabajar/.test(textoDe(ultimo())),
       'ON reactiva el bot y responde desde el otro chat autorizado');
+
+    GRUPO.hipismo_chat_funciones[nacionales].funciones = ['observacion', 'plano', 'totalesAdministrativo'];
+    const antesDeObservar = enviados.length;
+    const jugadasAntesDeObservar = T.jugadas.length;
+    for (const comando of ['OFF', 'ON', 'Corte', 'plano']) {
+      await enviarPrueba(nacionales, comando, ahora + 10, true);
+    }
+    const ejemploCitado = mT('MARVEL', 'Aceptado', 'OFERTA', ahora + 11, {
+      quotedMessage: { conversation: 'Juego 4x1 con 70 doy a8 Pedro' }
+    });
+    ejemploCitado.key.remoteJid = nacionales;
+    await glue.intentar({ sock, msg: ejemploCitado, grupoId: G, remoteJid: nacionales, texto: 'Aceptado', ayudas: {} });
+    check(enviados.length === antesDeObservar && !GRUPO.hipismo_chat_en_pausa && T.jugadas.length === jugadasAntesDeObservar,
+      'observación ignora los comandos, no registra apuestas ni envía respuestas con otras funciones marcadas');
+    check(observaciones.length === 1 && observaciones[0][2] === 'juego #x# con # doy a# … → aceptado'
+      && observaciones[0][3] !== ejemploCitado.key.id, 'observación registra un patrón sin nombres, montos ni ID original');
 
     GRUPO.hipismo_chat_funciones[nacionales].funciones = ['totalesAdministrativo'];
     let balancesPedidos = 0;

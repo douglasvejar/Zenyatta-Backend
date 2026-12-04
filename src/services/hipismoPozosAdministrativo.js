@@ -52,7 +52,8 @@ async function leerDestino(grupoId) {
   );
   const fila = r.rows[0];
   if (!fila) return null;
-  const chats = fila.chats.filter(jid => jid && fila.funciones?.[jid]?.funciones.includes('pozosAdministrativo'));
+  const chats = fila.chats.filter(jid => jid && fila.funciones?.[jid]?.funciones.includes('pozosAdministrativo')
+    && !fila.funciones[jid].funciones.includes('observacion'));
   return chats.length ? { nombre: fila.nombre, chats } : null;
 }
 

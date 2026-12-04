@@ -1803,6 +1803,13 @@
                 </div>
               </section>
 
+              <details class="sa-wa-card" ontoggle="if (this.open) wpPropioObservaciones()">
+                <summary>Diccionario de jugadas observadas</summary>
+                <p>Las variantes aprobadas quedan en el diccionario para revisión. # representa un número y … indica texto omitido.</p>
+                <button type="button" class="btn-secundario" onclick="wpPropioObservaciones()">Actualizar variantes</button>
+                <div id="wpPropioObservaciones" aria-live="polite"></div>
+              </details>
+
               <details class="sa-wa-card" id="hipismoChatFormatoCaja">
                 <summary>Formato predeterminado del resultado</summary>
                 <p>Se aplica a los chats que aún no tienen un formato propio.</p>
@@ -4577,7 +4584,8 @@ function filtrarChatsWhatsapp() {
 const GRUPOS_FUNCIONES_WHATSAPP = [
   ['Carrera y jugadas', ['carreras', 'paradas', 'tardias', 'errores', 'retirados']],
   ['Planos y resultados', ['plano', 'pizarra', 'resultado']],
-  ['Administración', ['registro', 'control', 'bitacora', 'pozosAdministrativo', 'totalesAdministrativo']]
+  ['Administración', ['registro', 'control', 'bitacora', 'pozosAdministrativo', 'totalesAdministrativo']],
+  ['Observación', ['observacion']]
 ];
 
 function wpPropioMsg(texto) {
@@ -4652,7 +4660,7 @@ async function wpPropioCargar() {
         grupo.append(leyenda);
         for (const funcion of funciones) {
           if (!pendientes.delete(funcion)) continue;
-          const marcada = configuracion ? configuracion.funciones.includes(funcion) : autorizado && !['pozosAdministrativo', 'totalesAdministrativo'].includes(funcion);
+          const marcada = configuracion ? configuracion.funciones.includes(funcion) : autorizado && !['pozosAdministrativo', 'totalesAdministrativo', 'observacion'].includes(funcion);
           const opcion = crearCasilla(disponibles[funcion], funcion, marcada);
           opcion.firstElementChild.dataset.funcion = '';
           grupo.append(opcion);
@@ -4667,7 +4675,8 @@ async function wpPropioCargar() {
         opciones.querySelectorAll('fieldset').forEach(grupo => { grupo.disabled = !habilitado; });
         estadoChat.dataset.habilitado = String(habilitado);
         const cantidad = opciones.querySelectorAll('[data-funcion]:checked').length;
-        estadoChat.textContent = habilitado ? 'Autorizado · ' + cantidad + (cantidad === 1 ? ' función' : ' funciones') : 'Sin autorización';
+        const observacion = opciones.querySelector('[data-funcion][value=observacion]')?.checked;
+        estadoChat.textContent = habilitado && observacion ? 'Observación silenciosa' : habilitado ? 'Autorizado · ' + cantidad + (cantidad === 1 ? ' función' : ' funciones') : 'Sin autorización';
       };
       editor.addEventListener('change', actualizarEstado);
       actualizarEstado();
@@ -4711,6 +4720,40 @@ async function wpPropioRefrescar() {
     if (id !== GRUPO_DETALLE_ID) return;
     wpPropioMsg(e.message);
     await wpPropioCargar();
+  }
+}
+
+async function wpPropioObservaciones() {
+  const id = GRUPO_DETALLE_ID;
+  const lista = document.getElementById('wpPropioObservaciones');
+  const url = '/api/superadmin/grupos/' + id + '/whatsapp-propio/observaciones';
+  lista.textContent = 'Consultando variantes…';
+  try {
+    const { observaciones } = await apiSuperadmin(url);
+    if (id !== GRUPO_DETALLE_ID) return;
+    lista.textContent = observaciones.length ? '' : 'Todavía no hay variantes observadas.';
+    for (const variante of observaciones) {
+      const fila = document.createElement('p');
+      fila.textContent = variante.ejemplo + ' · ' + variante.veces + ' observaciones ';
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.className = 'btn-secundario';
+      boton.textContent = variante.aprobado ? 'Volver a pendiente' : 'Aprobar variante';
+      boton.onclick = async () => {
+        boton.disabled = true;
+        try {
+          await apiSuperadmin(url + '/' + variante.id, { method: 'PATCH', body: JSON.stringify({ aprobado: !variante.aprobado }) });
+          if (id === GRUPO_DETALLE_ID) await wpPropioObservaciones();
+        } catch (e) {
+          if (id === GRUPO_DETALLE_ID) wpPropioMsg(e.message);
+          boton.disabled = false;
+        }
+      };
+      fila.append(boton);
+      lista.append(fila);
+    }
+  } catch (e) {
+    if (id === GRUPO_DETALLE_ID) lista.textContent = e.message;
   }
 }
 

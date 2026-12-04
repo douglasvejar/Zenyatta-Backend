@@ -115,7 +115,19 @@ create table if not exists hipismo_chat_bitacora (
 create index if not exists hipismo_chat_bitacora_fecha on hipismo_chat_bitacora (grupo_id, fecha, recibido_en desc);
 create index if not exists hipismo_chat_bitacora_retencion on hipismo_chat_bitacora (recibido_en);
 alter table hipismo_chat_pendientes enable row level security;
-alter table hipismo_chat_bitacora enable row level security;`))
+alter table hipismo_chat_bitacora enable row level security;
+create table if not exists hipismo_chat_observaciones (
+  id bigint generated always as identity primary key,
+  grupo_id uuid not null references grupos(id) on delete cascade,
+  chat_jid text not null,
+  ejemplo text not null,
+  ultimo_mensaje text not null,
+  veces integer not null default 1,
+  visto_en timestamptz not null default now(),
+  aprobado boolean not null default false,
+  unique (grupo_id, chat_jid, ejemplo)
+);
+alter table hipismo_chat_observaciones enable row level security;`))
   .then(() => {
     const limpiarBitacora = () => pool.query(
       "DELETE FROM hipismo_chat_bitacora WHERE recibido_en < now() - interval '168 hours'"

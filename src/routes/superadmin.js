@@ -668,6 +668,26 @@ router.get('/grupos/:id/whatsapp-propio', asyncHandler(async (req, res) => {
     formatoPredeterminado: fila.hipismo_chat_plano_formato, vinculado: !!fila.whatsapp_propio_activo, autorizados: fila.whatsapp_propio_chats || (fila.whatsapp_propio_jid ? [fila.whatsapp_propio_jid] : []) });
 }));
 
+router.get('/grupos/:id/whatsapp-propio/observaciones', asyncHandler(async (req, res) => {
+  const { rows } = await db.query(
+    `SELECT id, ejemplo, veces, aprobado FROM hipismo_chat_observaciones
+      WHERE grupo_id = $1 ORDER BY aprobado, visto_en DESC LIMIT 100`, [req.params.id]
+  );
+  res.json({ observaciones: rows });
+}));
+
+router.patch('/grupos/:id/whatsapp-propio/observaciones/:observacion', asyncHandler(async (req, res) => {
+  if (!/^\d{1,18}$/.test(req.params.observacion) || typeof req.body?.aprobado !== 'boolean') {
+    return res.status(400).json({ error: 'Revisa la variante seleccionada.' });
+  }
+  const r = await db.query(
+    'UPDATE hipismo_chat_observaciones SET aprobado = $3 WHERE grupo_id = $1 AND id = $2',
+    [req.params.id, req.params.observacion, req.body.aprobado]
+  );
+  if (!r.rowCount) return res.status(404).json({ error: 'Variante no encontrada.' });
+  res.json({ ok: true });
+}));
+
 router.post('/grupos/:id/whatsapp-propio/refrescar', asyncHandler(async (req, res) => {
   try {
     const grupos = await require('../services/whatsappSesionesGrupo').refrescarGrupos(req.params.id);

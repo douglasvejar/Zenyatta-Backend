@@ -642,6 +642,10 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
     }
     // La conexión general cede el paso a la propia.
     if (!grupoId && require('./whatsappSesionesGrupo').estaConectada(grupo.id)) return;
+    if (grupo.configuracion_chat?.funciones.includes('observacion')) {
+      await require('./hipismoObservacionChat').observar({ grupoId: grupo.id, remoteJid, texto, msg });
+      return;
+    }
     const comando = texto.trim().toLowerCase();
     const fromMe = !!msg.key?.fromMe;
     const cambioEn = grupo.hipismo_chat_cambio_en ? new Date(grupo.hipismo_chat_cambio_en).getTime() : null;

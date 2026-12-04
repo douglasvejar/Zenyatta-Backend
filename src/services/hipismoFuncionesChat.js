@@ -8,6 +8,7 @@ const FUNCIONES_CHAT = {
   plano: 'Publicar el plano de jugadas',
   pizarra: 'Cargar la pizarra y calcular la carrera',
   resultado: 'Publicar el resultado calculado',
+  observacion: 'Observación de jugadas (modo silencioso)',
   bitacora: 'Registrar actividad en la bitácora',
   totalesAdministrativo: 'Envío de totales administrativo',
   pozosAdministrativo: 'Pozos grupo administrativo (incluye saldos de clientes)'
