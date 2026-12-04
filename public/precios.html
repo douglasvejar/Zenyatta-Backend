@@ -468,6 +468,13 @@ opcionesPlan.forEach(boton => boton.addEventListener('click', () => {
     document.getElementById(opcion.getAttribute('aria-controls')).hidden = !seleccionado;
   });
 }));
+function mostrarPlanVinculado() {
+  if (window.location.hash !== '#planes-con-ia') return;
+  document.querySelector('[data-tipo-plan="con-ia"]').click();
+  document.getElementById('planes-con-ia').scrollIntoView();
+}
+window.addEventListener('hashchange', mostrarPlanVinculado);
+mostrarPlanVinculado();
 document.getElementById('btnConsultarIA').addEventListener('click', () => {
   abrirContacto();
   const mensaje = document.getElementById('ctMensaje');
