@@ -1,5 +1,8 @@
 (() => {
   const asistente = document.getElementById('asistenteLudox');
+  const lanzador = document.getElementById('abrirAsistenteLudox');
+  const textoLanzador = lanzador.querySelector('span');
+  const invitacion = textoLanzador.textContent;
   const formulario = document.getElementById('preguntaLudox');
   const entrada = formulario.elements.pregunta;
   const conversar = document.getElementById('conversacionLudox');
@@ -91,6 +94,7 @@
         else {
           elemento.type = 'button';
           elemento.addEventListener('click', () => {
+            mostrarChat(false);
             abrirContacto(accion.contacto);
           });
         }
@@ -103,8 +107,27 @@
     return fila;
   }
 
+  function mostrarChat(abierto) {
+    asistente.hidden = !abierto;
+    lanzador.setAttribute('aria-expanded', String(abierto));
+    textoLanzador.textContent = abierto ? 'Cerrar chat' : invitacion;
+    if (abierto) {
+      asistente.querySelector('[data-cerrar-chat]').focus({ preventScroll: true });
+      conversar.scrollTop = conversar.scrollHeight;
+    } else lanzador.focus({ preventScroll: true });
+  }
+
+  lanzador.addEventListener('click', () => mostrarChat(asistente.hidden));
+  asistente.querySelector('[data-cerrar-chat]').addEventListener('click', () => mostrarChat(false));
+  document.addEventListener('keydown', evento => {
+    if (evento.key === 'Escape' && !asistente.hidden) mostrarChat(false);
+  });
+
   asistente.querySelector('[data-enfocar-chat]').addEventListener('click', () => entrada.focus());
-  asistente.querySelector('[data-contactar-equipo]').addEventListener('click', () => abrirContacto('contacto'));
+  asistente.querySelector('[data-contactar-equipo]').addEventListener('click', () => {
+    mostrarChat(false);
+    abrirContacto('contacto');
+  });
   document.getElementById('asistenteCorreo').href = document.getElementById('canalEmail').href;
 
   asistente.querySelectorAll('[data-pregunta]').forEach(boton => boton.addEventListener('click', () => {

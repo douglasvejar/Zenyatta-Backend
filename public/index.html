@@ -261,7 +261,7 @@
   .inicio-presentacion .botonera { justify-content: flex-start; }
   .inicio-presentacion .btn-portal { min-height: 48px; padding: 12px 17px; }
   .inicio-rutas {
-    position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: start; min-width: 0; padding: clamp(18px, 3vw, 30px); background: #111f55;
+    position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: center; min-width: 0; padding: clamp(18px, 3vw, 30px); background: #111f55;
     color: #fff;
   }
   .inicio-rutas::before {
@@ -291,7 +291,7 @@
   .inicio-demostracion { padding: clamp(18px, 4vw, 42px); background: #121b36; border: 1px solid #334775; border-radius: 24px; margin-bottom: 34px; }
   .inicio-demostracion .inicio-seccion-titulo { margin-bottom: 18px; }
   @media (prefers-reduced-motion: no-preference) {
-    .asistente-ludox { animation: inicio-pista 500ms var(--inicio-ritmo) both; }
+    .asistente-ludox:not([hidden]) { animation: inicio-pista 240ms cubic-bezier(.22, 1, .36, 1) both; }
   }
   @keyframes inicio-pista {
     from { opacity: .5; transform: translateY(12px); }
@@ -654,16 +654,49 @@
   .inicio-modulo p, .inicio-galeria-vista figcaption { color: #c1cce3; }
   .inicio-modulo .inicio-demo:hover { background: #243e6a; }
   .inicio-galeria-marco { background: #0d1630; }
+  .asistente-lanzador {
+    position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 65; max-width: calc(100% - 28px); display: flex; gap: 9px; align-items: center;
+    padding: 5px 6px 5px 11px; border: 1px solid #b3c6e8; border-radius: 16px;
+    color: #152a4a; background: #f5f9ff; text-align: left; cursor: pointer;
+    font: 650 13px/1.25 Inter, sans-serif; box-shadow: 0 9px 26px #03091d95;
+    transition: transform 160ms ease-out, background-color 160ms ease-out;
+  }
+  .asistente-lanzador:hover { background: #e3f2ff; }
+  .asistente-lanzador:active { transform: scale(.98); }
+  .asistente-lanzador span { max-width: 178px; }
+  .asistente-lanzador img { width: 43px; height: 51px; object-fit: contain; flex: none; border-radius: 9px; background: #dfeafd; }
+  .asistente-lanzador[aria-expanded="true"] span { max-width: none; }
+  .asistente-lanzador:focus-visible { outline: 2px solid #9cdbff; outline-offset: 3px; }
   .asistente-ludox {
-    position: relative; isolation: isolate; min-width: 0;
-    color: #18273d; padding-bottom: 7px;
+    position: fixed; isolation: isolate; z-index: 65;
+    right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 70px);
+    width: min(440px, calc(100% - 28px)); max-height: min(560px, calc(100dvh - 98px));
+    display: flex; flex-direction: column; overflow: auto; padding-bottom: 5px;
+    color: #18273d;
+  }
+  .asistente-ludox[hidden] { display: none; }
+  .asistente-cerrar {
+    margin-left: auto; padding: 5px 9px; min-height: 34px; border: 1px solid #cbd5e8;
+    border-radius: 7px; color: #304569; background: #f0f3fa; font: 600 12px Inter, sans-serif;
+  }
+  .inicio-captura-principal {
+    margin: 0; min-width: 0; padding: 12px;
+    background: #142746; border: 1px solid #5677ae; border-radius: 15px;
+    box-shadow: 0 20px 48px -20px #030c28;
+  }
+  .inicio-captura-principal img { display: block; width: 100%; height: auto; border-radius: 8px; }
+  .inicio-captura-principal figcaption { padding: 2px 2px 10px; font: 600 15px Outfit, sans-serif; }
+  @media (prefers-reduced-motion: reduce) {
+    .asistente-lanzador { transition: none; }
+    .asistente-lanzador:active { transform: none; }
   }
   .asistente-ludox::after {
     content: ""; position: absolute; z-index: -1; inset: 60px 6% 0;
     border-radius: 19px; background: #c1cbea; box-shadow: 0 20px 45px #070f37a6;
   }
   .asistente-canales {
-    display: flex; flex-wrap: wrap; gap: 6px; width: fit-content; max-width: 100%;
+    flex: none; display: flex; flex-wrap: wrap; gap: 6px; width: fit-content; max-width: 100%;
     margin: 0 0 8px; padding: 5px; border: 1px solid #dbe5f4;
     border-radius: 12px; background: #fbfcff; box-shadow: 0 5px 16px #0d1e4d43;
   }
@@ -687,7 +720,7 @@
   }
   .asistente-icono.equipo { border-radius: 50%; width: 10px; height: 10px; }
   .asistente-panel {
-    overflow: hidden; border: 1px solid #cbd5e8; border-radius: 16px;
+    flex: none; overflow: hidden; border: 1px solid #cbd5e8; border-radius: 16px;
     background: #f8f9ff;
   }
   .asistente-ludox header {
@@ -701,7 +734,7 @@
   .asistente-ludox h2 { margin: 0; font: 650 21px/1.1 Outfit, sans-serif; color: #142747; }
   .asistente-ludox header p { margin: 4px 0 0; color: #52617a; font-size: 12px; line-height: 1.25; }
   .asistente-ludox button, .asistente-ludox a { cursor: pointer; }
-  .inicio-presentacion .asistente-ludox :focus-visible { outline: 2px solid #236567; outline-offset: 2px; }
+  .asistente-ludox :focus-visible { outline: 2px solid #236567; outline-offset: 2px; }
   .asistente-conversacion {
     display: grid; gap: 9px; min-height: 160px; height: clamp(175px, 27vh, 245px);
     overflow: auto; overscroll-behavior: contain; scrollbar-color: #a0a8c5 #edeafa;
@@ -806,35 +839,10 @@
         </nav>
       </div>
       <div class="inicio-rutas">
-        <section class="asistente-ludox" id="asistenteLudox" aria-labelledby="tituloAsistenteLudox">
-          <div class="asistente-canales" role="group" aria-label="Opciones de contacto">
-            <button type="button" data-enfocar-chat><span class="asistente-icono chat" aria-hidden="true"></span>Chat web</button>
-            <a id="asistenteCorreo"><span class="asistente-icono correo" aria-hidden="true"></span>Correo</a>
-            <button type="button" data-contactar-equipo><span class="asistente-icono equipo" aria-hidden="true"></span>Contacto</button>
-          </div>
-          <div class="asistente-panel">
-            <header>
-              <img class="inicio-mascota" src="img/ludoxbot-de-pie.png" alt="" width="480" height="640">
-              <div>
-                <h2 id="tituloAsistenteLudox">LudoXbot</h2>
-                <p>Asistente de planes y productos</p>
-              </div>
-            </header>
-            <div class="asistente-conversacion" id="conversacionLudox" role="log" aria-label="Conversación con LudoXbot">
-              <div class="asistente-mensaje robot"><p>¡Hola! ¿Quieres saber qué ofrece Ludox, cuánto cuesta o cómo pedir una demo?</p></div>
-            </div>
-            <div class="asistente-sugerencias" aria-label="Preguntas frecuentes">
-              <button type="button" data-pregunta="¿Cuáles son los planes y precios?">Planes y precios</button>
-              <button type="button" data-pregunta="¿Qué ofrece Ludox?">Qué ofrece Ludox</button>
-              <button type="button" data-pregunta="¿Qué hace el robot en WhatsApp?">Robot en WhatsApp</button>
-              <button type="button" data-pregunta="¿Cómo solicito una demo?">Pedir una demo</button>
-            </div>
-            <form id="preguntaLudox">
-              <input name="pregunta" aria-label="Escribe tu pregunta" placeholder="Escribe tu pregunta" maxlength="350" required>
-              <button type="submit">Enviar</button>
-            </form>
-          </div>
-        </section>
+        <figure class="inicio-captura-principal">
+          <figcaption>Ludox Hipismo · Carga de planos</figcaption>
+          <img src="img/inicio-hipismo.jpg" alt="Panel de Ludox Hipismo con un plano de ejemplo y la pizarra de llegada" width="900" height="512">
+        </figure>
       </div>
     </section>
 
@@ -1210,6 +1218,40 @@ document.getElementById('navbarToggle').addEventListener('click', () => {
   navbarLinks.classList.toggle('movil-abierto');
 });
 </script>
+<button type="button" class="asistente-lanzador" id="abrirAsistenteLudox" aria-controls="asistenteLudox" aria-expanded="false">
+  <span>¿Tienes dudas o preguntas? Habla conmigo</span>
+  <img src="img/ludoxbot-de-pie.png" alt="" width="480" height="640">
+</button>
+<section class="asistente-ludox" id="asistenteLudox" hidden aria-labelledby="tituloAsistenteLudox">
+  <div class="asistente-canales" role="group" aria-label="Opciones de contacto">
+    <button type="button" data-enfocar-chat><span class="asistente-icono chat" aria-hidden="true"></span>Chat web</button>
+    <a id="asistenteCorreo"><span class="asistente-icono correo" aria-hidden="true"></span>Correo</a>
+    <button type="button" data-contactar-equipo><span class="asistente-icono equipo" aria-hidden="true"></span>Contacto</button>
+  </div>
+  <div class="asistente-panel">
+    <header>
+      <img class="inicio-mascota" src="img/ludoxbot-de-pie.png" alt="" width="480" height="640">
+      <div>
+        <h2 id="tituloAsistenteLudox">LudoXbot</h2>
+        <p>Asistente de planes y productos</p>
+      </div>
+      <button class="asistente-cerrar" type="button" data-cerrar-chat>Cerrar</button>
+    </header>
+    <div class="asistente-conversacion" id="conversacionLudox" role="log" aria-label="Conversación con LudoXbot">
+      <div class="asistente-mensaje robot"><p>¡Hola! ¿Quieres saber qué ofrece Ludox, cuánto cuesta o cómo pedir una demo?</p></div>
+    </div>
+    <div class="asistente-sugerencias" aria-label="Preguntas frecuentes">
+      <button type="button" data-pregunta="¿Cuáles son los planes y precios?">Planes y precios</button>
+      <button type="button" data-pregunta="¿Qué ofrece Ludox?">Qué ofrece Ludox</button>
+      <button type="button" data-pregunta="¿Qué hace el robot en WhatsApp?">Robot en WhatsApp</button>
+      <button type="button" data-pregunta="¿Cómo solicito una demo?">Pedir una demo</button>
+    </div>
+    <form id="preguntaLudox">
+      <input name="pregunta" aria-label="Escribe tu pregunta" placeholder="Escribe tu pregunta" maxlength="350" required>
+      <button type="submit">Enviar</button>
+    </form>
+  </div>
+</section>
 <script src="inicio-asistente.js" defer></script>
 </body>
 </html>
