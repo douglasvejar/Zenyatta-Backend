@@ -505,13 +505,13 @@ function sesionDe(grupo, sock, remoteJid, propia) {
 }
 
 // Limita las esperas de red sin adelantar el cierre sobre una escritura de jugada.
-async function conLimiteWhatsApp(operacion, descripcion, limiteMs = 8000) {
+async function conLimiteWhatsApp(operacion, descripcion, limiteMs = 8000, mensaje = 'WhatsApp no respondió al ' + descripcion) {
   let temporizador;
   try {
     return await Promise.race([
       operacion,
       new Promise((_, rechazar) => {
-        temporizador = setTimeout(() => rechazar(new Error('WhatsApp no respondió al ' + descripcion)), limiteMs);
+        temporizador = setTimeout(() => rechazar(new Error(mensaje)), limiteMs);
       })
     ]);
   } finally {
@@ -554,15 +554,31 @@ async function enviar(s, texto, op) {
   }
 }
 
-// Manda una imagen (PNG) al grupo con su pie de foto. Devuelve true si salió.
-async function enviarImagen(s, png, pie, limiteMs) {
+// Solo reintenta un rechazo durante la subida, antes de que exista un mensaje enviado.
+async function enviarImagen(s, png, pie, limiteMs, reintentarSubida = false) {
   if (s.pausado) return false;
+  const enviarFoto = () => conLimiteWhatsApp(
+    s.sock.sendMessage(s.jid, { image: png, caption: pie || '' }), 'enviar la imagen', limiteMs
+  );
   try {
-    const enviado = await conLimiteWhatsApp(s.sock.sendMessage(s.jid, { image: png, caption: pie || '' }), 'enviar la imagen', limiteMs);
-    const id = enviado && enviado.key && enviado.key.id;
-    if (id) { enviadosPorElBot.add(id); if (enviadosPorElBot.size > 500) enviadosPorElBot.delete(enviadosPorElBot.values().next().value); }
+    let enviado;
+    try {
+      enviado = await enviarFoto();
+    } catch (error) {
+      if (!reintentarSubida || !/Media upload failed on all hosts/i.test(error.message) ||
+          typeof s.sock.refreshMediaConn !== 'function') throw error;
+      s.anotarActual?.('WhatsApp rechazó la subida. Renovando el canal de imágenes…');
+      await conLimiteWhatsApp(s.sock.refreshMediaConn(true), 'renovar el canal de imágenes');
+      enviado = await enviarFoto();
+    }
+    const id = enviado?.key?.id;
+    if (id) {
+      enviadosPorElBot.add(id);
+      if (enviadosPorElBot.size > 500) enviadosPorElBot.delete(enviadosPorElBot.values().next().value);
+    }
     return !!id;
   } catch (e) {
+    if (reintentarSubida) throw e;
     console.error('[hipismoChat] No se pudo enviar la imagen en el grupo ' + s.jid + ':', e.message);
     return false;
   }
@@ -678,7 +694,10 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
     const config = grupo.configuracion_chat;
     const totalesHabilitados = config?.funciones.includes('totalesAdministrativo');
     if (grupoId && (/^(?:corte|totales)$/.test(comando) || (comando === 'act' && totalesHabilitados))) {
-      if (enviadoEn && cambioEn && enviadoEn < cambioEn) return;
+      if (enviadoEn && cambioEn && enviadoEn < cambioEn) {
+        anotar?.('Corte descartado porque llegó después de un cambio de estado más reciente.');
+        return;
+      }
       const autor = msg.key?.participant || remoteJid;
       const destino = { sock, jid: remoteJid, avisos: new Map(), mensajes: new Map([[idMsg, msg]]), anotarActual: anotar };
       const citar = { citarId: idMsg };
@@ -723,13 +742,17 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
       anotar?.('Corte autorizado. Preparando la imagen del Balance General…');
       await enviar(destino, '📸 Preparando la imagen del Balance General…', citar);
       try {
-        const fotos = await ext.generarFotosBalance(grupo.id, grupo.nombre);
+        const fotos = await conLimiteWhatsApp(
+          ext.generarFotosBalance(grupo.id, grupo.nombre), 'generar el Balance General', 25_000,
+          'La generación del Balance General excedió el tiempo de espera'
+        );
         if (!fotos.length) throw new Error('No se generó la imagen');
         for (let i = 0; i < fotos.length; i++) {
           const pie = i === fotos.length - 1
             ? '*ASI VAMOS, SI HAY ALGUNA DIFERENCIA O NECESITA ALGUN DETALLADO AVISAR, GRACIAS 💰💵🏇🏇*'
             : '';
-          if (!await enviarImagen(destino, fotos[i], pie, 30_000)) throw new Error('No se confirmó el envío de la imagen');
+          anotar?.('Imagen del Balance General lista. Enviando por WhatsApp…');
+          if (!await enviarImagen(destino, fotos[i], pie, 30_000, true)) throw new Error('No se confirmó el envío de la imagen');
         }
         if (anotar) anotar('Balance General administrativo enviado');
       } catch (e) {

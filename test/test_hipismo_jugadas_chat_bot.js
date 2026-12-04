@@ -808,6 +808,19 @@ const textoDe = e => e.contenido.text;
     await pedirBalance(nacionales, 'corte', true);
     check(/está en pausa/.test(textoDe(ultimo())) && balancesPedidos === 3, 'el bot explica la pausa sin calcular ni mostrar el balance');
     GRUPO.hipismo_chat_en_pausa = false;
+    const enviarOriginal = sock.sendMessage;
+    let intentoFoto = 0;
+    let renovaciones = 0;
+    sock.sendMessage = async (jid, contenido, opciones) => {
+      if (contenido.image && ++intentoFoto === 1) throw new Error('Media upload failed on all hosts');
+      return enviarOriginal(jid, contenido, opciones);
+    };
+    sock.refreshMediaConn = async forzar => { if (forzar) renovaciones++; };
+    await pedirBalance(nacionales, 'corte', true);
+    check(renovaciones === 1 && intentoFoto === 2 && Buffer.isBuffer(ultimo().contenido.image),
+      'Corte renueva el canal de imágenes y repite solo una subida que WhatsApp rechazó');
+    delete sock.refreshMediaConn;
+    sock.sendMessage = enviarOriginal;
     glue._ext.generarFotosBalance = async () => { throw new Error('Fallo de prueba'); };
     await pedirBalance(nacionales, 'corte', true);
     check(/No pude enviar la imagen/.test(textoDe(ultimo())), 'el bot confirma en el chat si falla la generación de la foto');
