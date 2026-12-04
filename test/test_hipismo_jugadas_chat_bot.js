@@ -730,7 +730,9 @@ const textoDe = e => e.contenido.text;
     check(enviados.length === antesDeObservar && !GRUPO.hipismo_chat_en_pausa && T.jugadas.length === jugadasAntesDeObservar,
       'observación ignora los comandos, no registra apuestas ni envía respuestas con otras funciones marcadas');
     check(observaciones.length === 1 && observaciones[0][2][0] === 'juego #x# con # doy a# … → aceptado'
-      && observaciones[0][3] !== ejemploCitado.key.id && /no pudo validar la parada completa/.test(observaciones[0][4][0]), 'observación registra un patrón sin nombres, montos ni ID original');
+      && observaciones[0][3] !== ejemploCitado.key.id && /no pudo validar la parada completa/.test(observaciones[0][4][0]), 'observación agrupa variantes con un patrón sin nombres, montos ni ID original');
+    check(observaciones[0][5][0] === 'Juego 4x1 con 70 doy a8 Pedro' && observaciones[0][6][0] === 'Aceptado',
+      'observación conserva la jugada y la respuesta exactas para la revisión en Súper-admin');
 
     const planoObservado = 'La Rinconada, 4ta Carrera\nPizarra: .....\nTERCIOS\nJuega Pedro 10A8 (4x1) con 70 da Juan';
     const resultadoObservado = 'La Rinconada, 4ta Carrera\nPizarra: 4.1.8\nTERCIOS\n10A8 (4x1) con 70\nJuega Pedro $ +56\nConsigue Juan $ -56';
@@ -738,7 +740,8 @@ const textoDe = e => e.contenido.text;
     await enviarPrueba(nacionales, resultadoObservado, ahora + 13);
     check(observaciones[1]?.[2].some(p => p.startsWith('Plano publicado ·')) &&
       observaciones[2]?.[2].some(p => p.startsWith('Resultado publicado ·') && p.includes('$ +#') && p.includes('$ -#')) &&
-      observaciones[2]?.[2].some(p => p.startsWith('Pizarra publicada ·')) && enviados.length === antesDeObservar,
+      observaciones[2]?.[2].some(p => p.startsWith('Pizarra publicada ·')) &&
+      observaciones[2]?.[5].includes('10A8 (4x1) con 70\nJuega Pedro $ +56\nConsigue Juan $ -56') && enviados.length === antesDeObservar,
       'observación guarda planos y resultados ya publicados en silencio y sin nombres ni montos');
 
     GRUPO.hipismo_chat_funciones[nacionales].funciones = ['totalesAdministrativo'];

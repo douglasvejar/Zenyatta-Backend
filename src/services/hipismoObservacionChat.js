@@ -17,25 +17,28 @@ function plantilla(texto) {
 
 function patronesDePlano(texto) {
   if (texto.length > 25_000 || !carreraDePlanoCitado(texto)) return [];
-  const lineas = texto.split(/\r?\n/).map(linea => linea.replace(/[*_~]/g, '').trim());
+  const originales = texto.split(/\r?\n/);
+  const lineas = originales.map(linea => linea.replace(/[*_~]/g, '').trim());
   const pizarra = lineas.find(linea => /^pizarra\s*:\s*\d/i.test(linea));
   const tieneTotales = lineas.some(linea => /^(?:\W*?)(?:ganan|pierden)\s*:?(?:\W*)$/i.test(linea));
-  const ejemplos = new Set();
+  const ejemplos = new Map();
   for (let i = 0; i < lineas.length; i++) {
     const linea = lineas[i];
-    if (linea.length > 240) continue;
+    if (originales[i].length > 240) continue;
     if ((pizarra || tieneTotales) && /^[\d.a-z]+(?:\s*\+\s*[\d.a-z]+)?\s+\([^)]*\)\s+con\s+\d/i.test(linea)) {
       const pagos = lineas.slice(i + 1, i + 3);
-      if (pagos.length === 2 && pagos.every(pago => pago.length < 180 && /\$\s*[+-]\s*\d/.test(pago))) {
-        ejemplos.add('Resultado publicado · ' + [linea, ...pagos].map(plantilla).join(' → '));
+      if (pagos.length === 2 && pagos.every((pago, indice) => originales[i + indice + 1].length < 180 && /\$\s*[+-]\s*\d/.test(pago))) {
+        ejemplos.set('Resultado publicado · ' + [linea, ...pagos].map(plantilla).join(' → '), originales.slice(i, i + 3).join('\n'));
       }
     } else if (LINEA_REGEX.test(linea) || LINEA_REGEX_COMPACTA.test(linea) || LINEA_REGEX_MODALIDAD_PRIMERO.test(linea)) {
-      ejemplos.add('Plano publicado · ' + plantilla(linea));
+      ejemplos.set('Plano publicado · ' + plantilla(linea), originales[i]);
     }
     if (ejemplos.size >= 24) break;
   }
-  if (pizarra) ejemplos.add('Pizarra publicada · ' + plantilla(pizarra));
-  return [...ejemplos];
+  if (pizarra && originales[lineas.indexOf(pizarra)].length <= 240) {
+    ejemplos.set('Pizarra publicada · ' + plantilla(pizarra), originales[lineas.indexOf(pizarra)]);
+  }
+  return Array.from(ejemplos, ([ejemplo, textoOriginal]) => ({ ejemplo, textoOriginal }));
 }
 
 function patronDeParada(texto, msg) {
@@ -52,26 +55,29 @@ function patronDeParada(texto, msg) {
     ? (oferta.lado === 'recibo' ? 'Quien publica ofrece dar o banquear.' : 'Quien publica ofrece jugar.') +
       ' El intérprete reconoció la jugada y el monto.'
     : 'El intérprete no pudo validar la parada completa' + (oferta?.motivo ? ' (' + oferta.motivo + ').' : '.');
-  return { ejemplo: plantilla(citado) + ' → ' + plantilla(texto), interpretacion: lecturaOferta };
+  return { ejemplo: plantilla(citado) + ' → ' + plantilla(texto), interpretacion: lecturaOferta, textoOriginal: citado, respuestaOriginal: texto };
 }
 
 async function observar({ grupoId, remoteJid, texto, msg }) {
   const mensajeId = msg.key?.id;
   if (!mensajeId) return;
-  const patrones = patronesDePlano(texto).map(ejemplo => ({ ejemplo, interpretacion: null }));
+  const patrones = patronesDePlano(texto);
   const parada = patronDeParada(texto, msg);
   if (parada) patrones.push(parada);
   if (!patrones.length) return;
   const huella = createHash('sha256').update(mensajeId).digest('hex');
   await db.query(
-    `INSERT INTO hipismo_chat_observaciones (grupo_id, chat_jid, ejemplo, ultimo_mensaje, interpretacion)
-     SELECT $1, $2, ejemplo, $4, interpretacion
-       FROM unnest($3::text[], $5::text[]) AS patrones(ejemplo, interpretacion)
+    `INSERT INTO hipismo_chat_observaciones (grupo_id, chat_jid, ejemplo, ultimo_mensaje, interpretacion, texto_original, respuesta_original)
+     SELECT $1, $2, ejemplo, $4, interpretacion, texto_original, respuesta_original
+       FROM unnest($3::text[], $5::text[], $6::text[], $7::text[])
+         AS patrones(ejemplo, interpretacion, texto_original, respuesta_original)
      ON CONFLICT (grupo_id, chat_jid, ejemplo) DO UPDATE
      SET veces = hipismo_chat_observaciones.veces + 1, ultimo_mensaje = EXCLUDED.ultimo_mensaje, visto_en = now(),
-         interpretacion = COALESCE(EXCLUDED.interpretacion, hipismo_chat_observaciones.interpretacion)
+         interpretacion = COALESCE(EXCLUDED.interpretacion, hipismo_chat_observaciones.interpretacion),
+         texto_original = EXCLUDED.texto_original, respuesta_original = EXCLUDED.respuesta_original
      WHERE hipismo_chat_observaciones.ultimo_mensaje <> EXCLUDED.ultimo_mensaje`,
-    [grupoId, remoteJid, patrones.map(p => p.ejemplo), huella, patrones.map(p => p.interpretacion)]
+    [grupoId, remoteJid, patrones.map(p => p.ejemplo), huella, patrones.map(p => p.interpretacion ?? null),
+      patrones.map(p => p.textoOriginal), patrones.map(p => p.respuestaOriginal ?? null)]
   );
 }
 

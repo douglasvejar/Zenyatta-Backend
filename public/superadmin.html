@@ -895,7 +895,7 @@
   .sa-observacion dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; margin: 0; }
   .sa-observacion dt { font-weight: 700; font-size: 13px; }
   .sa-observacion dd { margin: 4px 0 0; overflow-wrap: anywhere; }
-  .sa-observacion code { display: block; border-radius: 6px; background: var(--card); padding: 7px 9px; white-space: normal; }
+  .sa-observacion code { display: block; border-radius: 6px; background: var(--card); padding: 7px 9px; white-space: pre-wrap; }
   .sa-observacion label { display: grid; gap: 5px; font-weight: 600; }
   .sa-observacion textarea { width: 100%; resize: vertical; }
   .sa-observacion .sa-observacion-lectura { margin: 0; padding-left: 10px; border-left: 3px solid #6479d9; }
@@ -1816,7 +1816,7 @@
 
               <details class="sa-wa-card" id="wpPropioDiccionario" ontoggle="if (this.open) wpPropioObservaciones()">
                 <summary>Diccionario de jugadas observadas</summary>
-                <p>Revisa variantes de paradas, planos, pizarras y resultados publicados en texto. # representa un número y … indica texto omitido.</p>
+                <p>Revisa el ejemplo más reciente de cada variante, tal como se publicó en WhatsApp.</p>
                 <button type="button" class="btn-secundario" onclick="wpPropioObservaciones()">Actualizar variantes</button>
                 <div id="wpPropioObservaciones" class="sa-observaciones"></div>
               </details>
@@ -4796,12 +4796,11 @@ async function wpPropioObservaciones() {
         campo.append(nombre, dato);
         datos.append(campo);
       };
-      if (esPublicacion) {
-        mostrarPatron('Patrón publicado', variante.ejemplo.split(' · ')[1]);
+      if (variante.texto_original) {
+        mostrarPatron(esPublicacion ? 'Texto publicado' : 'Jugada original', variante.texto_original);
+        if (variante.respuesta_original) mostrarPatron('Respuesta original', variante.respuesta_original);
       } else {
-        const [parada, respuesta] = variante.ejemplo.split(' → ', 2);
-        mostrarPatron('Mensaje citado', parada);
-        if (respuesta) mostrarPatron('Respuesta observada', respuesta);
+        mostrarPatron('Registro anterior', 'El texto original aparecerá cuando el bot observe esta variante de nuevo.');
       }
       const lectura = document.createElement('p');
       lectura.className = 'sa-observacion-lectura';
