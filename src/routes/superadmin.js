@@ -672,7 +672,7 @@ router.get('/grupos/:id/whatsapp-propio/observaciones', asyncHandler(async (req,
   const { rows } = await db.query(
     `SELECT id, ejemplo, veces, aprobado, interpretacion, explicacion, texto_original, respuesta_original
        FROM hipismo_chat_observaciones
-      WHERE grupo_id = $1 ORDER BY aprobado, visto_en DESC LIMIT 100`, [req.params.id]
+      WHERE grupo_id = $1 AND requiere_revision AND NOT aprobado ORDER BY visto_en DESC LIMIT 100`, [req.params.id]
   );
   res.set('Cache-Control', 'no-store');
   res.json({ observaciones: rows });

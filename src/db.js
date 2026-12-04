@@ -131,7 +131,8 @@ alter table hipismo_chat_observaciones enable row level security;
 alter table hipismo_chat_observaciones add column if not exists explicacion text;
 alter table hipismo_chat_observaciones add column if not exists interpretacion text;
 alter table hipismo_chat_observaciones add column if not exists texto_original text;
-alter table hipismo_chat_observaciones add column if not exists respuesta_original text;`))
+alter table hipismo_chat_observaciones add column if not exists respuesta_original text;
+alter table hipismo_chat_observaciones add column if not exists requiere_revision boolean not null default false;`))
   .then(() => {
     const limpiarBitacora = () => pool.query(
       "DELETE FROM hipismo_chat_bitacora WHERE recibido_en < now() - interval '168 hours'"

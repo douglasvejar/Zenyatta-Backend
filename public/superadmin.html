@@ -1816,7 +1816,7 @@
 
               <details class="sa-wa-card" id="wpPropioDiccionario" ontoggle="if (this.open) wpPropioObservaciones()">
                 <summary>Diccionario de jugadas observadas</summary>
-                <p>Revisa el ejemplo más reciente de cada variante, tal como se publicó en WhatsApp.</p>
+                <p>Revisa el último ejemplo de cada variante que el bot todavía tiene por resolver.</p>
                 <button type="button" class="btn-secundario" onclick="wpPropioObservaciones()">Actualizar variantes</button>
                 <div id="wpPropioObservaciones" class="sa-observaciones"></div>
               </details>
@@ -4747,7 +4747,8 @@ function lecturaObservacion(ejemplo, interpretacion) {
   }
   if (/^Plano publicado · /.test(publicacion)) return 'La línea muestra cómo presentan la jugada dentro del plano. Puedes aclarar qué significa su modalidad.';
   if (/^Pizarra publicada · /.test(publicacion)) return 'El mensaje publica el orden de llegada de la carrera.';
-  const oferta = interpretacion || (/^consig(?:o|ue)\s/.test(publicacion)
+  if (interpretacion) return interpretacion;
+  const oferta = (/^consig(?:o|ue)\s/.test(publicacion)
     ? '«Consigo» suele indicar que quien publica quiere dar o banquear. Revisa la modalidad y el orden de los números.'
     : /^jueg(?:o|a|ar|ando)\s/.test(publicacion)
       ? 'Quien publica parece ofrecer jugar. Revisa la modalidad y el orden de los números.'
@@ -4766,7 +4767,7 @@ async function wpPropioObservaciones() {
   try {
     const { observaciones } = await apiSuperadmin(url);
     if (id !== GRUPO_DETALLE_ID) return;
-    lista.textContent = observaciones.length ? '' : 'Todavía no hay variantes observadas.';
+    lista.textContent = observaciones.length ? '' : 'No hay variantes nuevas ni dudas pendientes.';
     for (const variante of observaciones) {
       const tarjetas = document.createElement('article');
       tarjetas.className = 'sa-observacion';
@@ -4829,7 +4830,7 @@ async function wpPropioObservaciones() {
           });
           variante.aprobado = aprobado;
           actualizarEstado();
-          aviso.textContent = 'Guardado.';
+          aviso.textContent = aprobado ? 'Aprobada. Saldrá de la lista al actualizar.' : 'Guardado.';
         } catch (e) {
           aviso.textContent = e.message;
         } finally {

@@ -1,6 +1,6 @@
 const { createHash } = require('node:crypto');
 const db = require('../db');
-const { interpretarOferta, interpretarRespuesta, carreraDePlanoCitado } = require('./hipismoJugadasChat');
+const { interpretarOferta, interpretarRespuesta, carreraDePlanoCitado, conflictoDeRol, pareceParadaMalEscrita } = require('./hipismoJugadasChat');
 
 const { LINEA_REGEX, LINEA_REGEX_COMPACTA, LINEA_REGEX_MODALIDAD_PRIMERO } = require('./hipismoCalc');
 
@@ -47,15 +47,26 @@ function patronDeParada(texto, msg) {
   const citado = contexto?.quotedMessage?.conversation || contexto?.quotedMessage?.extendedTextMessage?.text;
   if (!contexto?.stanzaId || !citado || citado.length > 240 || texto.length > 100) return null;
   const oferta = interpretarOferta(citado);
-  if (!oferta && !/^(?:jueg\w*|jug\w*|consig\w*|doy|recibo)\b/i.test(citado.trim())) return null;
+  if (!oferta && !pareceParadaMalEscrita(citado)) return null;
   const respuesta = interpretarRespuesta(texto);
-  const clara = /^(?:aceptad[oa]|confirmad[oa]|confirmo|rechazad[oa]|rechazo|anulad[oa])\s*[.!]?$/i.test(texto.trim());
-  if (!respuesta && !clara) return null;
-  const lecturaOferta = oferta?.ok
-    ? (oferta.lado === 'recibo' ? 'Quien publica ofrece dar o banquear.' : 'Quien publica ofrece jugar.') +
-      ' El intérprete reconoció la jugada y el monto.'
-    : 'El intérprete no pudo validar la parada completa' + (oferta?.motivo ? ' (' + oferta.motivo + ').' : '.');
-  return { ejemplo: plantilla(citado) + ' → ' + plantilla(texto), interpretacion: lecturaOferta, textoOriginal: citado, respuestaOriginal: texto };
+  const replica = texto.trim();
+  if (/^(?:on|off|act|corte|totales|plano)$/i.test(replica)) return null;
+  const rechazo = /^(?:rechazad[oa]|rechazo|anulad[oa])\s*[.!]?$/i.test(replica);
+  const confirmacion = /^(?:aceptad[oa]|confirmad[oa]|confirmo)\s*[.!]?$/i.test(replica);
+  if (!respuesta && !rechazo && !confirmacion && !/^(?:[\p{L}\d.,!?]+\s+){0,3}[\p{L}\d.,!?]+$/u.test(replica)) return null;
+
+  const conflicto = oferta?.ok && respuesta ? conflictoDeRol(oferta.lado, respuesta) : null;
+  let duda = null;
+  if (!oferta?.ok) {
+    duda = 'El intérprete no pudo validar la parada completa' + (oferta?.motivo ? ' (' + oferta.motivo + ').' : '.');
+  } else if (conflicto) {
+    duda = 'La parada y la respuesta parecen indicar el mismo lado. Confirma quién juega y quién da.';
+  } else if (rechazo) {
+    duda = 'La parada se pudo leer, pero la respuesta indica rechazo o anulación. Confirma el motivo.';
+  } else if (!respuesta && !confirmacion) {
+    duda = 'La parada se pudo leer. Falta confirmar qué significa la respuesta citada.';
+  }
+  return { ejemplo: plantilla(citado) + ' → ' + plantilla(texto), interpretacion: duda, requiereRevision: !!duda, textoOriginal: citado, respuestaOriginal: texto };
 }
 
 async function observar({ grupoId, remoteJid, texto, msg }) {
@@ -67,17 +78,18 @@ async function observar({ grupoId, remoteJid, texto, msg }) {
   if (!patrones.length) return;
   const huella = createHash('sha256').update(mensajeId).digest('hex');
   await db.query(
-    `INSERT INTO hipismo_chat_observaciones (grupo_id, chat_jid, ejemplo, ultimo_mensaje, interpretacion, texto_original, respuesta_original)
-     SELECT $1, $2, ejemplo, $4, interpretacion, texto_original, respuesta_original
-       FROM unnest($3::text[], $5::text[], $6::text[], $7::text[])
-         AS patrones(ejemplo, interpretacion, texto_original, respuesta_original)
+    `INSERT INTO hipismo_chat_observaciones (grupo_id, chat_jid, ejemplo, ultimo_mensaje, interpretacion, texto_original, respuesta_original, requiere_revision)
+     SELECT $1, $2, ejemplo, $4, interpretacion, texto_original, respuesta_original, requiere_revision
+       FROM unnest($3::text[], $5::text[], $6::text[], $7::text[], $8::boolean[])
+         AS patrones(ejemplo, interpretacion, texto_original, respuesta_original, requiere_revision)
      ON CONFLICT (grupo_id, chat_jid, ejemplo) DO UPDATE
      SET veces = hipismo_chat_observaciones.veces + 1, ultimo_mensaje = EXCLUDED.ultimo_mensaje, visto_en = now(),
-         interpretacion = COALESCE(EXCLUDED.interpretacion, hipismo_chat_observaciones.interpretacion),
+         interpretacion = EXCLUDED.interpretacion, requiere_revision = EXCLUDED.requiere_revision,
          texto_original = EXCLUDED.texto_original, respuesta_original = EXCLUDED.respuesta_original
      WHERE hipismo_chat_observaciones.ultimo_mensaje <> EXCLUDED.ultimo_mensaje`,
     [grupoId, remoteJid, patrones.map(p => p.ejemplo), huella, patrones.map(p => p.interpretacion ?? null),
-      patrones.map(p => p.textoOriginal), patrones.map(p => p.respuestaOriginal ?? null)]
+      patrones.map(p => p.textoOriginal), patrones.map(p => p.respuestaOriginal ?? null),
+      patrones.map(p => !!p.requiereRevision)]
   );
 }
 

@@ -744,6 +744,20 @@ const textoDe = e => e.contenido.text;
       observaciones[2]?.[5].includes('10A8 (4x1) con 70\nJuega Pedro $ +56\nConsigue Juan $ -56') && enviados.length === antesDeObservar,
       'observación guarda planos y resultados ya publicados en silencio y sin nombres ni montos');
 
+    const registrarReplica = async texto => {
+      const msg = mT('MARVEL', texto, 'OFERTA-VALIDA', ahora + 14, {
+        quotedMessage: { conversation: 'Juego 4x1 con 70 doy a8' }
+      });
+      msg.key.remoteJid = nacionales;
+      await glue.intentar({ sock, msg, grupoId: G, remoteJid: nacionales, texto, ayudas: {} });
+      return observaciones.at(-1);
+    };
+    const conocida = await registrarReplica('jugo');
+    const dudosa = await registrarReplica('corre');
+    check(conocida[7][0] === false && dudosa[7][0] === true &&
+      /qué significa la respuesta/.test(dudosa[4][0]) && dudosa[6][0] === 'corre' && enviados.length === antesDeObservar,
+      'el diccionario distingue una jugada entendida de una respuesta desconocida sin interrumpir el chat');
+
     GRUPO.hipismo_chat_funciones[nacionales].funciones = ['totalesAdministrativo'];
     let balancesPedidos = 0;
     glue._ext.generarFotosBalance = async () => {
