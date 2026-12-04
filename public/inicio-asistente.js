@@ -1,6 +1,5 @@
 (() => {
-  const dialogo = document.getElementById('asistenteLudox');
-  const abrir = document.getElementById('abrirAsistenteLudox');
+  const asistente = document.getElementById('asistenteLudox');
   const formulario = document.getElementById('preguntaLudox');
   const entrada = formulario.elements.pregunta;
   const conversar = document.getElementById('conversacionLudox');
@@ -92,7 +91,6 @@
         else {
           elemento.type = 'button';
           elemento.addEventListener('click', () => {
-            dialogo.close();
             abrirContacto(accion.contacto);
           });
         }
@@ -105,15 +103,7 @@
     return fila;
   }
 
-  abrir.addEventListener('click', () => {
-    dialogo.showModal();
-    entrada.focus();
-  });
-  dialogo.addEventListener('click', evento => {
-    if (evento.target === dialogo) dialogo.close();
-  });
-  dialogo.querySelector('[data-cerrar-asistente]').addEventListener('click', () => dialogo.close());
-  dialogo.querySelectorAll('[data-pregunta]').forEach(boton => boton.addEventListener('click', () => {
+  asistente.querySelectorAll('[data-pregunta]').forEach(boton => boton.addEventListener('click', () => {
     if (enviar.disabled) return;
     entrada.value = boton.dataset.pregunta;
     formulario.requestSubmit();
