@@ -152,6 +152,7 @@ if (process.env.ODDS_API_KEY) {
 // usarla — así que un F5 normal (sin necesidad de Ctrl+Shift+R) siempre
 // trae los cambios apenas se reinicia el servidor con el archivo nuevo.
 // =================================================================
+app.use(require('./services/portadaRemota').portadaRemota(process.env.LUDOX_PORTADA_URL));
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   setHeaders: (res, filePath) => {
     if (filePath.endsWith('.html') || filePath.endsWith('.js')) {
