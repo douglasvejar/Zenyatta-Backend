@@ -239,29 +239,71 @@
 
   .portal { position: relative; z-index: 1; width: min(100%, 1160px); }
   .inicio-presentacion {
-    position: relative; isolation: isolate; display: grid;
-    gap: clamp(28px, 4vw, 52px); padding: clamp(36px, 6vw, 80px) 0 30px;
+    position: relative; isolation: isolate; display: grid; align-items: stretch;
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr);
+    gap: 0; margin: clamp(20px, 4vw, 48px) 0 34px;
+    border: 1px solid #d5dbec; border-radius: 30px; overflow: hidden;
+    background: #fffdf8; color: #111a3b;
     --inicio-ritmo: cubic-bezier(.22, 1, .36, 1);
   }
-  .inicio-intro { width: min(100%, 840px); margin-inline: auto; text-align: center; }
+  .inicio-intro { position: relative; z-index: 1; padding: clamp(30px, 5.5vw, 75px); }
   .inicio-presentacion h1, .inicio-seccion-titulo {
-    margin: 0; font: 700 clamp(36px, 5.5vw, 74px)/1.04 Outfit, sans-serif;
+    margin: 0; font: 700 clamp(38px, 5.5vw, 76px)/.98 Outfit, sans-serif;
     letter-spacing: -.04em; text-wrap: balance;
   }
-  .inicio-presentacion h1 { font-size: clamp(40px, 7vw, 86px); line-height: 1; }
-  .inicio-presentacion h1 span { display: block; color: #93eadf; margin-top: .08em; }
+  .inicio-presentacion h1 span { display: block; color: #2448db; margin-top: .12em; }
   .inicio-presentacion p {
-    max-width: 60ch; margin: 20px auto 25px; text-wrap: pretty;
-    color: #c8d8eb; font-size: clamp(16px, 1.8vw, 19px); line-height: 1.55;
+    max-width: 43ch; margin: 22px 0 26px; text-wrap: pretty;
+    color: #414d6a; font-size: clamp(16px, 1.6vw, 18px); line-height: 1.6;
   }
-  .inicio-presentacion .btn-portal { min-height: 48px; padding: 12px 20px; }
-  .inicio-presentacion::before {
-    content: ""; position: absolute; z-index: -1; inset: 0 -16px;
+  .inicio-presentacion .botonera { justify-content: flex-start; }
+  .inicio-presentacion .btn-portal { min-height: 48px; padding: 12px 17px; }
+  .inicio-rutas {
+    position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: end;
+    gap: 10px; min-height: 425px; padding: clamp(20px, 3.5vw, 38px); background: #1c3bd7;
+    color: #fff;
+  }
+  .inicio-rutas::before {
+    content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
     background:
-      radial-gradient(ellipse 60% 45% at 50% 12%, #193f605e, transparent 100%),
-      repeating-linear-gradient(90deg, #91c7f90e 0 1px, transparent 1px 64px);
-    mask-image: linear-gradient(transparent, #000 14%, #000 65%, transparent);
-    pointer-events: none;
+      radial-gradient(ellipse at var(--inicio-x, 68%) var(--inicio-y, 18%), #a1c6ff70 0, transparent 56%),
+      linear-gradient(165deg, #294fe6 2%, #142ab0 89%);
+  }
+  .inicio-carriles {
+    pointer-events: none; position: absolute; z-index: -1; display: grid;
+    align-content: start; gap: 14px; inset: -33% -18% 25% -6%;
+    transform: rotate(-21deg);
+  }
+  .inicio-carriles i {
+    display: block; height: 42px; width: 118%; border: 1px solid #d5e7ff76;
+    border-inline: 0; border-radius: 45%; transform: translateX(-6%);
+  }
+  .inicio-carriles i:nth-child(2) { transform: translateX(5%); border-color: #d5e7ffa0; }
+  .inicio-carriles i:nth-child(3) { transform: translateX(10%); }
+  .inicio-carriles i:nth-child(4) { transform: translateX(18%); }
+  .inicio-ruta {
+    display: flex; gap: 12px; align-items: center; justify-content: space-between;
+    min-height: 66px; padding: 12px 17px; border: 1px solid #b6c5ff85; border-radius: 12px;
+    background: #10268bc2; color: white; text-decoration: none;
+    font: 650 clamp(19px, 2.4vw, 28px)/1.12 Outfit, sans-serif;
+    transition: transform 180ms var(--inicio-ritmo), background-color 180ms ease-out;
+  }
+  .inicio-ruta:hover { background: #101f72; transform: translateX(3px); }
+  .inicio-ruta:active { transform: scale(.985); }
+  .inicio-ruta span { font-size: 23px; }
+  .inicio-demostracion { padding: clamp(18px, 4vw, 42px); background: #eaf0ff; border-radius: 24px; margin-bottom: 34px; }
+  .inicio-demostracion .inicio-seccion-titulo { margin-bottom: 18px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .inicio-carriles { animation: inicio-pista 900ms var(--inicio-ritmo) both; }
+  }
+  @keyframes inicio-pista {
+    from { opacity: .25; transform: translateX(-11%) rotate(-25deg); }
+    to { opacity: 1; transform: rotate(-21deg); }
+  }
+  @media (max-width: 740px) {
+    .inicio-presentacion { grid-template-columns: minmax(0, 1fr); border-radius: 20px; }
+    .inicio-rutas { min-height: 230px; }
+    .inicio-demostracion { border-radius: 18px; }
   }
   .inicio-matrix {
     position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none;
@@ -271,7 +313,7 @@
   .inicio-matrix span {
     align-self: start; justify-self: center; writing-mode: vertical-rl; text-orientation: upright;
     font: 600 13px/1 ui-monospace, monospace; letter-spacing: .28em;
-    color: #70baff; opacity: .22;
+    color: #3074e3; opacity: .31;
     animation: inicio-matrix-caida var(--duracion) linear var(--retardo) infinite;
   }
   .inicio-matrix span:nth-child(-n+7) { opacity: .12; }
@@ -399,7 +441,6 @@
   @media (max-width: 740px) {
     body { padding-top: 78px; }
     .inicio-productos { grid-template-columns: 1fr; }
-    .inicio-presentacion { padding-bottom: 22px; }
   }
 
   .botonera { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
@@ -602,6 +643,30 @@
   }
   html.nav-activa .navbar-links.movil-abierto { position: absolute; top: 100%; }
   .overlay { z-index: 70; }
+
+  :root {
+    --bg: #f3f5fc; --text: #111a3b; --text-dim: #455370;
+    --card: #fffdf8; --card-border: #d1d9ec;
+  }
+  body::before, body::after { content: none; }
+  .navbar { background: #f9fafff5; border-color: #d2daed; }
+  .navbar-link:hover { background: #e5ebfc; color: #162f98; }
+  .navbar-cta, .btn-entrar { color: #fff; background: #2448db; box-shadow: 0 8px 20px -9px #173eba9c; }
+  .navbar-cta:hover, .btn-entrar:hover { background: #1736bb; }
+  .navbar-acceso { color: #233b94; background: #eef2ff; border-color: #bac8ed; }
+  .navbar-acceso-grupo { color: #fff; background: #1b2853; border-color: #1b2853; }
+  .navbar-acceso:focus-visible, .inicio-presentacion :is(a, button):focus-visible { outline-color: #2448db; }
+  .inicio-presentacion .inicio-ruta:focus-visible { outline-color: #fff; }
+  .btn-secundario { color: #233b94; background: #f4f6ff; border-color: #bbc9ec; }
+  .inicio-bot { background: #18287a; border-color: #283eac; }
+  .inicio-bot h2 { color: #f5f7ff; }
+  .inicio-bot .inicio-demo { color: #fff; border-color: #9fafe9; }
+  .inicio-seccion { border-color: #c8d2ea; }
+  .inicio-modulo { --modulo-acento: #2645b6; background: #fffdf8; border-color: #d1d9ec; }
+  .inicio-modulo h3 { color: #111a3b; }
+  .inicio-modulo p, .inicio-galeria-vista figcaption { color: #455370; }
+  .inicio-modulo .inicio-demo:hover { background: #eef2ff; }
+  .inicio-galeria-marco { background: #e7edfb; }
 </style>
 <script src="navidad.js"></script>
 </head>
@@ -652,13 +717,22 @@
     <section class="inicio-presentacion" aria-labelledby="tituloInicio">
       <div class="inicio-matrix" aria-hidden="true"></div>
       <div class="inicio-intro">
-        <h1 id="tituloInicio">Hipismo y Deportes. <span>Tus cuentas claras.</span></h1>
-        <p>Gestiona tu grupo u oficina desde Ludox. Carga planos y sábanas, revisa resultados y cuadra los saldos de tus clientes en un solo panel.</p>
+        <h1 id="tituloInicio">Tus jugadas, <span>tus cuentas.</span></h1>
+        <p>Ludox reúne planos, sábanas, resultados y saldos en un solo panel para grupos y oficinas de Hipismo y Deportes.</p>
         <div class="botonera">
           <button type="button" class="btn-portal btn-entrar" data-demo-producto="">Solicitar demo</button>
           <a class="btn-portal btn-secundario" href="precios.html">Ver planes y precios</a>
         </div>
       </div>
+      <div class="inicio-rutas">
+        <div class="inicio-carriles" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <a class="inicio-ruta" href="producto-hipico.html">Explorar Hipismo <span aria-hidden="true">↗</span></a>
+        <a class="inicio-ruta" href="producto-deportes.html">Explorar Deportes <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="inicio-demostracion" aria-labelledby="tituloDemostracion">
+      <h2 class="inicio-seccion-titulo" id="tituloDemostracion">Mira Ludox por dentro</h2>
       <div class="inicio-visual">
         <div class="inicio-selector" role="group" aria-label="Explorar los módulos">
           <button type="button" data-vista-inicio="previewHipismo" aria-controls="previewHipismo" aria-pressed="true">Hipismo Grupos</button>
@@ -887,19 +961,20 @@ vistasInicio.forEach(boton => boton.addEventListener('click', evento => {
 }));
 
 if (window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
+  const panelLuz = document.querySelector('.inicio-rutas');
   let cuadroLuz = 0;
-  visualInicio.addEventListener('pointermove', evento => {
+  panelLuz.addEventListener('pointermove', evento => {
     cancelAnimationFrame(cuadroLuz);
     cuadroLuz = requestAnimationFrame(() => {
-      const marco = visualInicio.getBoundingClientRect();
-      visualInicio.style.setProperty('--inicio-x', (evento.clientX - marco.left) + 'px');
-      visualInicio.style.setProperty('--inicio-y', (evento.clientY - marco.top) + 'px');
+      const marco = panelLuz.getBoundingClientRect();
+      panelLuz.style.setProperty('--inicio-x', (evento.clientX - marco.left) + 'px');
+      panelLuz.style.setProperty('--inicio-y', (evento.clientY - marco.top) + 'px');
     });
   });
-  visualInicio.addEventListener('pointerleave', () => {
+  panelLuz.addEventListener('pointerleave', () => {
     cancelAnimationFrame(cuadroLuz);
-    visualInicio.style.removeProperty('--inicio-x');
-    visualInicio.style.removeProperty('--inicio-y');
+    panelLuz.style.removeProperty('--inicio-x');
+    panelLuz.style.removeProperty('--inicio-y');
   });
 }
 
