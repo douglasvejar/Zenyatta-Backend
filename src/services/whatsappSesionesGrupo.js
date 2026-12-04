@@ -40,6 +40,7 @@ const REFRESCO_MAX_MS = 2 * 60 * 60 * 1000;
 const CADA_N_LATIDOS_RECONCILIAR = 6;
 const BUFFER_MAX_MS = 30 * 1000;
 const MAX_EDAD_MENSAJE_MS = 4 * 60 * 1000;
+const MAX_FALLOS_DESCIFRADO = 3;
 
 const sesiones = new Map(); // grupoId -> { sock, gen, conectado, ultimoQr, ultimoError, gruposDisponibles, numero, reintento, cerrando }
 const ESPERA_REINTENTO_MS = 5000;
@@ -276,12 +277,17 @@ async function latido() {
         } else s.bufferDesde = null;
       } catch (e) { /* nada */ }
       const edad = s.conectado && s.conectadoEn ? ahora - Date.parse(s.conectadoEn) : 0;
-      if (s.conectado && (s.eventos || 0) === 0 && edad >= SIN_MENSAJES_MS && ahora >= (s.proximoRefresco || 0)) {
+      const fallosDeRecepcion = s.fallosDescifrado >= MAX_FALLOS_DESCIFRADO;
+      const sinMensajesNuevos = !s.recibioMensajeActual && edad >= SIN_MENSAJES_MS;
+      if (s.conectado && (fallosDeRecepcion || sinMensajesNuevos) && ahora >= (s.proximoRefresco || 0)) {
         s.refrescos = (s.refrescos || 0) + 1;
         s.proximoRefresco = ahora + Math.min(REFRESCO_MAX_MS, REFRESCO_BASE_MS * Math.pow(2, s.refrescos - 1));
-        s.ultimoRefresco = { en: new Date(ahora).toISOString(), n: s.refrescos, motivo: 'Decía "Conectado" pero WhatsApp no entregó ningún mensaje en ' + Math.round(edad / 60000) + ' min' };
-        console.error('[whatsappSesionesGrupo] Grupo ' + id + ': conectado hace ' + Math.round(edad / 60000) + ' min sin recibir ni un mensaje — se reinicia la conexión sola (intento ' + s.refrescos + ').');
-        if (s.refrescos === 3) deps.alertar('🟠 LUDOX: el bot de WhatsApp conecta pero no recibe mensajes', 'El número propio del grupo ' + id + ' lleva ' + s.refrescos + ' reinicios automáticos diciendo "Conectado" sin recibir mensajes (puede ser que el grupo esté en silencio, o que la sesión guardada esté dañada). Si en el grupo sí están escribiendo: Súper-admin → detalle del grupo → WhatsApp → "Volver a vincular".');
+        const motivo = fallosDeRecepcion
+          ? 'WhatsApp entregó mensajes que esta sesión no pudo descifrar'
+          : 'Sin mensajes recientes de chats autorizados desde la conexión';
+        s.ultimoRefresco = { en: new Date(ahora).toISOString(), n: s.refrescos, motivo };
+        console.warn('[whatsappSesionesGrupo] Grupo ' + id + ': ' + motivo + '. Reconectando (intento ' + s.refrescos + ').');
+        if (s.refrescos === 3) deps.alertar('🟠 LUDOX: revisar recepción de WhatsApp', 'Grupo ' + id + ': ' + motivo + '. Si el problema continúa, renueva el vínculo desde Bot IA en el portal del grupo.');
         iniciarSesion(id).catch(e => {
           console.error('[whatsappSesionesGrupo] Error al reiniciar el grupo ' + id + ':', e && e.message ? e.message : e);
           if (!s.cerrando) programarReintento(id, s, ESPERA_REINTENTO_MS);
@@ -406,6 +412,8 @@ async function iniciarSesionInterna(grupoId) {
     if (qr) { s.ultimoQr = qr; s.conectado = false; }
     if (connection === 'open') {
       s.conectado = true; s.ultimoQr = null; s.ultimoError = null; s.conectadoEn = new Date(deps.ahora()).toISOString(); s.eventos = 0; s.ultimoEvento = null;
+      s.recibioMensajeActual = false;
+      s.fallosDescifrado = 0;
       s.numero = numeroDeSock(sock);
       console.log('[whatsappSesionesGrupo] Grupo ' + id + ': conectado con su número propio.');
       listarGrupos(s);
@@ -455,10 +463,21 @@ async function iniciarSesionInterna(grupoId) {
     let retrasoMax = null;
     for (const m of mensajes) {
       const t = m && m.messageTimestamp; const seg = t && typeof t === 'object' && typeof t.toNumber === 'function' ? t.toNumber() : Number(t);
-      if (seg > 0) { const r = Math.round((deps.ahora() - seg * 1000) / 1000); if (retrasoMax === null || r > retrasoMax) retrasoMax = r; }
+      if (seg > 0) {
+        const retraso = Math.round((deps.ahora() - seg * 1000) / 1000);
+        if (retrasoMax === null || retraso > retrasoMax) retrasoMax = retraso;
+      }
+      if (seg > 0 && deps.ahora() - seg * 1000 > MAX_EDAD_MENSAJE_MS) continue;
+      if (m.message) {
+        s.recibioMensajeActual = true;
+        s.fallosDescifrado = 0;
+        s.refrescos = 0;
+        s.proximoRefresco = 0;
+      } else if (m.messageStubType === 2) {
+        s.fallosDescifrado = (s.fallosDescifrado || 0) + 1;
+      }
     }
     s.eventos = (s.eventos || 0) + n; s.ultimoEvento = { en: new Date().toISOString(), tipo: evento.type || null, n, retrasoSeg: retrasoMax };
-    s.refrescos = 0; s.proximoRefresco = 0; // la conexión sí está entregando mensajes: se reinicia el vigilante
     console.log('[whatsappSesionesGrupo] Grupo ' + id + ': llegaron ' + n + ' mensaje(s) (tipo ' + (evento.type || '?') + (retrasoMax !== null ? ', el más viejo de hace ' + retrasoMax + ' s' : '') + ')');
     // Encola todo el lote antes de esperar; otro evento puede llegar enseguida.
     await Promise.all(require('./hipismoJugadasChatBot').mensajesEnOrden(mensajes).map(async msg => {

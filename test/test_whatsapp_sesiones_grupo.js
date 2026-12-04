@@ -263,7 +263,7 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
   await gestor._latido(); await new Promise(r => setTimeout(r, 20));
   check(socks.length === nSocks3 + 1 && sT2.terminado, 'a los 4 minutos "Conectado" sin ningún mensaje: reinicia la conexión sola (sin pedir QR)');
   e = gestor.estadoPublico('t1');
-  check(e.refrescos === 1 && e.ultimoRefresco && /no entregó ningún mensaje/.test(e.ultimoRefresco.motivo), 'el panel anota que el vigilante la reinició y por qué');
+  check(e.refrescos === 1 && e.ultimoRefresco && /Sin mensajes recientes/.test(e.ultimoRefresco.motivo), 'el panel anota que el vigilante la reinició y por qué');
   const sT3 = socks[socks.length - 1]; abrir(sT3); await new Promise(r => setImmediate(r));
   reloj(5);
   await gestor._latido(); await new Promise(r => setTimeout(r, 20));
@@ -275,7 +275,7 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
   reloj(30);
   await gestor._latido(); await new Promise(r => setTimeout(r, 20));
   check(socks.length === nSocks3 + 3 && gestor.estadoPublico('t1').refrescos === 3, 'tercer reinicio automático');
-  check(alertas.some(a => /no recibe mensajes/.test(a)), 'al tercer intento se avisa por correo');
+  check(alertas.some(a => /revisar recepción/.test(a)), 'al tercer intento se avisa por correo');
   const sT5 = socks[socks.length - 1]; abrir(sT5); await new Promise(r => setImmediate(r));
   await sT5.handlers['messages.upsert']({ messages: [{ key: { remoteJid: JID, id: 'V1' }, message: { conversation: 'hola' } }] });
   check(gestor.estadoPublico('t1').refrescos === 0, 'cuando llega un mensaje el vigilante se tranquiliza (reinicia su cuenta)');
@@ -384,6 +384,18 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
     BD.updates.length === actualizacionesAntes, 'reconexión manual cambia el socket sin cerrar la sesión ni borrar el vínculo');
   trasReconectar.handlers['connection.update']({ connection: 'open' });
   check(gestor.estadoPublico(G).conectado, 'la conexión manual vuelve a quedar disponible');
+  const fallos = [1, 2, 3].map(n => ({
+    key: { remoteJid: JID, id: 'FALLO-' + n },
+    messageStubType: 2,
+    messageTimestamp: Math.floor(RELOJ.t / 1000)
+  }));
+  await trasReconectar.handlers['messages.upsert']({ type: 'notify', messages: fallos });
+  await gestor._latido();
+  await new Promise(r => setTimeout(r, 20));
+  check(trasReconectar.terminado && !trasReconectar.cerroSesion &&
+    /no pudo descifrar/.test(gestor.estadoPublico(G).ultimoRefresco?.motivo),
+    'fallos de descifrado en el chat autorizado provocan una reconexión sin cerrar el vínculo');
+
   // por la conexión general: se hace a un lado si el grupo tiene su número propio conectado
   const sockGeneral = { enviados: [], sendMessage: async (j, c) => { sockGeneral.enviados.push(c); return { key: { id: 'G' + sockGeneral.enviados.length } }; } };
   const sPropia = gestor._sesiones;
