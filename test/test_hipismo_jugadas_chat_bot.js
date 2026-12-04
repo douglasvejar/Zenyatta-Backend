@@ -801,6 +801,7 @@ const textoDe = e => e.contenido.text;
         'el comando ' + palabra.trim() + ' envía la foto con el mensaje en negrita');
     }
     check(balancesPedidos === 3, 'cada comando autorizado calcula el balance una vez');
+    check(textoDe(enviados.at(-2)) === 'Claro que sí, enseguida.', 'Corte confirma con el mensaje solicitado antes de enviar la imagen');
     await pedirBalance(americanas, 'corte', true);
     check(ultimo().jid === americanas && /Activa «Envío de totales administrativo»/.test(textoDe(ultimo())),
       'el administrador recibe instrucciones si la función está apagada en ese chat');

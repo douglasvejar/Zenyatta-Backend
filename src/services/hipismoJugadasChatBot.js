@@ -740,7 +740,7 @@ async function procesarEntrada({ sock, msg, remoteJid, texto, ayudas, grupoId, a
         return;
       }
       anotar?.('Corte autorizado. Preparando la imagen del Balance General…');
-      await enviar(destino, '📸 Preparando la imagen del Balance General…', citar);
+      await enviar(destino, 'Claro que sí, enseguida.', citar);
       try {
         const fotos = await conLimiteWhatsApp(
           ext.generarFotosBalance(grupo.id, grupo.nombre), 'generar el Balance General', 25_000,

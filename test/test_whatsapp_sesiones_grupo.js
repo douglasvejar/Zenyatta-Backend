@@ -254,18 +254,28 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
   abrir(sT2); await new Promise(r => setImmediate(r));
   check(gestor.estaConectada('t1'), 'cuando el turno vuelve a estar libre, se reconecta sola');
 
-  // 3) Vigilante: dice "Conectado" pero no entrega mensajes -> se reinicia sola, con espera creciente
+  // El silencio no indica una falla. Solo se recupera ante fallos reales de recepción.
   const nSocks3 = socks.length;
-  reloj(2);
+  reloj(180);
   await gestor._latido();
-  check(socks.length === nSocks3, 'a los 2 minutos sin mensajes todavía no se toca (el grupo puede estar en silencio)');
-  reloj(2); // 4 min conectada sin recibir nada
+  check(socks.length === nSocks3 && !sT2.terminado && gestor.estaConectada('t1'),
+    'tras tres horas sin mensajes se mantiene la conexión');
+  const fallosRecientes = sock => sock.handlers['messages.upsert']({
+    type: 'notify',
+    messages: [1, 2, 3].map(n => ({
+      key: { remoteJid: JID, id: 'R' + n },
+      messageStubType: 2,
+      messageTimestamp: Math.floor(RELOJ.t / 1000)
+    }))
+  });
+  await fallosRecientes(sT2);
   await gestor._latido(); await new Promise(r => setTimeout(r, 20));
-  check(socks.length === nSocks3 + 1 && sT2.terminado, 'a los 4 minutos "Conectado" sin ningún mensaje: reinicia la conexión sola (sin pedir QR)');
+  check(socks.length === nSocks3 + 1 && sT2.terminado, 'reconecta al detectar fallos de descifrado');
   e = gestor.estadoPublico('t1');
-  check(e.refrescos === 1 && e.ultimoRefresco && /Sin mensajes recientes/.test(e.ultimoRefresco.motivo), 'el panel anota que el vigilante la reinició y por qué');
+  check(e.refrescos === 1 && /no pudo descifrar/.test(e.ultimoRefresco?.motivo), 'el panel registra el motivo de la reconexión');
   const sT3 = socks[socks.length - 1]; abrir(sT3); await new Promise(r => setImmediate(r));
   reloj(5);
+  await fallosRecientes(sT3);
   await gestor._latido(); await new Promise(r => setTimeout(r, 20));
   check(socks.length === nSocks3 + 1, 'no se reinicia otra vez enseguida: espera creciente (10 min)');
   reloj(6); // ya pasaron más de 10 min del primer reinicio
@@ -273,6 +283,7 @@ global.clearTimeout = (t) => { if (t && typeof t === 'object' && 'fn' in t) { t.
   check(socks.length === nSocks3 + 2 && gestor.estadoPublico('t1').refrescos === 2, 'pasado el tiempo de espera, la reinicia de nuevo');
   const sT4 = socks[socks.length - 1]; abrir(sT4); await new Promise(r => setImmediate(r));
   reloj(30);
+  await fallosRecientes(sT4);
   await gestor._latido(); await new Promise(r => setTimeout(r, 20));
   check(socks.length === nSocks3 + 3 && gestor.estadoPublico('t1').refrescos === 3, 'tercer reinicio automático');
   check(alertas.some(a => /revisar recepción/.test(a)), 'al tercer intento se avisa por correo');

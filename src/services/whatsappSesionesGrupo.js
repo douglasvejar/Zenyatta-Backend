@@ -25,16 +25,14 @@ const whatsappAuthDb = require('./whatsappAuthDb');
 //      nuevo espera (y se conecta solo) hasta que el viejo la suelta. El turno se renueva cada 10 s y caduca solo a los 30 s si el
 //      servidor muere sin avisar.
 //   2) APAGADO LIMPIO: al recibir SIGTERM (Railway apagando el servidor viejo) se cierra el socket y se suelta el turno al instante.
-//   3) VIGILANTE: cada 10 s revisa todo. Si una conexión dice "Conectado" pero lleva minutos sin entregar ni un mensaje, la
-//      reinicia sola (sin pedir QR) con espera creciente; si una sesión no está levantada, la levanta; si falla un reintento,
-//      vuelve a programar otro. Nada de esto necesita que alguien entre al panel.
+//   3) VIGILANTE: si detecta fallos de descifrado, reconecta con espera creciente. También levanta las sesiones activas
+//      que no están en marcha. Un chat en silencio puede seguir conectado indefinidamente.
 // =================================================================
 const INSTANCIA = (process.env.RAILWAY_DEPLOYMENT_ID || process.env.RAILWAY_REPLICA_ID || 'local') + ':' + process.pid + ':' + crypto.randomBytes(3).toString('hex');
 const TURNO_TTL_S = 30;
 const LATIDO_MS = 10 * 1000;
 const ESPERA_TURNO_MS = 3000;
 const ESPERA_CONFLICTO_MS = 20000; // código 440: alguien más usa el número; no entrar en pelea cada 5 s
-const SIN_MENSAJES_MS = 3 * 60 * 1000; // "Conectado" pero 0 mensajes durante este tiempo => se reinicia la conexión
 const REFRESCO_BASE_MS = 10 * 60 * 1000;
 const REFRESCO_MAX_MS = 2 * 60 * 60 * 1000;
 const CADA_N_LATIDOS_RECONCILIAR = 6;
@@ -239,7 +237,7 @@ function cerrarSocket(s) {
   if (s.sock) { try { s.sock.end(undefined); } catch (e) { /* ya estaba cerrado */ } s.sock = null; }
 }
 
-// VIGILANTE (cada 10 s): renueva el turno, detecta turnos perdidos y conexiones "Conectado" que no entregan mensajes.
+// VIGILANTE (cada 10 s): renueva el turno, detecta turnos perdidos y fallos de descifrado.
 let latidoTimer = null, latidos = 0, latidoEnCurso = false;
 function asegurarLatido() {
   if (latidoTimer) return;
@@ -276,15 +274,10 @@ async function latido() {
           }
         } else s.bufferDesde = null;
       } catch (e) { /* nada */ }
-      const edad = s.conectado && s.conectadoEn ? ahora - Date.parse(s.conectadoEn) : 0;
-      const fallosDeRecepcion = s.fallosDescifrado >= MAX_FALLOS_DESCIFRADO;
-      const sinMensajesNuevos = !s.recibioMensajeActual && edad >= SIN_MENSAJES_MS;
-      if (s.conectado && (fallosDeRecepcion || sinMensajesNuevos) && ahora >= (s.proximoRefresco || 0)) {
+      if (s.conectado && s.fallosDescifrado >= MAX_FALLOS_DESCIFRADO && ahora >= (s.proximoRefresco || 0)) {
         s.refrescos = (s.refrescos || 0) + 1;
         s.proximoRefresco = ahora + Math.min(REFRESCO_MAX_MS, REFRESCO_BASE_MS * Math.pow(2, s.refrescos - 1));
-        const motivo = fallosDeRecepcion
-          ? 'WhatsApp entregó mensajes que esta sesión no pudo descifrar'
-          : 'Sin mensajes recientes de chats autorizados desde la conexión';
+        const motivo = 'WhatsApp entregó mensajes que esta sesión no pudo descifrar';
         s.ultimoRefresco = { en: new Date(ahora).toISOString(), n: s.refrescos, motivo };
         console.warn('[whatsappSesionesGrupo] Grupo ' + id + ': ' + motivo + '. Reconectando (intento ' + s.refrescos + ').');
         if (s.refrescos === 3) deps.alertar('🟠 LUDOX: revisar recepción de WhatsApp', 'Grupo ' + id + ': ' + motivo + '. Si el problema continúa, renueva el vínculo desde Bot IA en el portal del grupo.');
@@ -412,7 +405,6 @@ async function iniciarSesionInterna(grupoId) {
     if (qr) { s.ultimoQr = qr; s.conectado = false; }
     if (connection === 'open') {
       s.conectado = true; s.ultimoQr = null; s.ultimoError = null; s.conectadoEn = new Date(deps.ahora()).toISOString(); s.eventos = 0; s.ultimoEvento = null;
-      s.recibioMensajeActual = false;
       s.fallosDescifrado = 0;
       s.numero = numeroDeSock(sock);
       console.log('[whatsappSesionesGrupo] Grupo ' + id + ': conectado con su número propio.');
@@ -469,7 +461,6 @@ async function iniciarSesionInterna(grupoId) {
       }
       if (seg > 0 && deps.ahora() - seg * 1000 > MAX_EDAD_MENSAJE_MS) continue;
       if (m.message) {
-        s.recibioMensajeActual = true;
         s.fallosDescifrado = 0;
         s.refrescos = 0;
         s.proximoRefresco = 0;
@@ -539,5 +530,5 @@ async function arrancarSesionesGuardadas() {
 module.exports = {
   iniciarSesion, reconectarSesion, desvincular, arrancarSesionesGuardadas, refrescarGrupos, apagar,
   estadoPublico, estaConectada, enviarTextoGrupo, obtenerQr, carpetaDeSesion, enmascararNumero,
-  _deps: deps, _sesiones: sesiones, _latido: latido, _reconciliar: reconciliar, _constantes: { SIN_MENSAJES_MS, REFRESCO_BASE_MS, REFRESCO_MAX_MS, TURNO_TTL_S }
+  _deps: deps, _sesiones: sesiones, _latido: latido, _reconciliar: reconciliar, _constantes: { REFRESCO_BASE_MS, REFRESCO_MAX_MS, TURNO_TTL_S }
 };
