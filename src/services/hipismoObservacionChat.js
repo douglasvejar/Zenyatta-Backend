@@ -1,8 +1,10 @@
 const { createHash } = require('node:crypto');
 const db = require('../db');
-const { interpretarOferta, interpretarRespuesta } = require('./hipismoJugadasChat');
+const { interpretarOferta, interpretarRespuesta, carreraDePlanoCitado } = require('./hipismoJugadasChat');
 
-const vocabulario = new Set('j juego juega jugar jugando jugamos jugue jugo jugado consigo consigue doy damos da recibo recibe banqueo con del de al a x p n y todo ponte ponete ponme aceptado aceptada confirmo confirmado rechazada rechazado rechazo anulado anulada sf se fue'.split(' '));
+const { LINEA_REGEX, LINEA_REGEX_COMPACTA, LINEA_REGEX_MODALIDAD_PRIMERO } = require('./hipismoCalc');
+
+const vocabulario = new Set('j juego juega jugar jugando jugamos jugue jugo jugado consigo consigue doy damos da recibo recibe banqueo con del de al a x p n pp y todo ponte ponete ponme aceptado aceptada confirmo confirmado rechazada rechazado rechazo anulado anulada sf se fue carrera tercios pizarra ret llegada ganan pierden total jugadas retirada retirado nula comision'.split(' '));
 
 function plantilla(texto) {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -13,28 +15,58 @@ function plantilla(texto) {
     .replace(/\s+/g, ' ').trim();
 }
 
-async function observar({ grupoId, remoteJid, texto, msg }) {
-  const mensajeId = msg.key?.id;
+function patronesDePlano(texto) {
+  if (texto.length > 25_000 || !carreraDePlanoCitado(texto)) return [];
+  const lineas = texto.split(/\r?\n/).map(linea => linea.replace(/[*_~]/g, '').trim());
+  const pizarra = lineas.find(linea => /^pizarra\s*:\s*\d/i.test(linea));
+  const tieneTotales = lineas.some(linea => /^(?:\W*?)(?:ganan|pierden)\s*:?(?:\W*)$/i.test(linea));
+  const ejemplos = new Set();
+  for (let i = 0; i < lineas.length; i++) {
+    const linea = lineas[i];
+    if (linea.length > 240) continue;
+    if ((pizarra || tieneTotales) && /^[\d.a-z]+(?:\s*\+\s*[\d.a-z]+)?\s+\([^)]*\)\s+con\s+\d/i.test(linea)) {
+      const pagos = lineas.slice(i + 1, i + 3);
+      if (pagos.length === 2 && pagos.every(pago => pago.length < 180 && /\$\s*[+-]\s*\d/.test(pago))) {
+        ejemplos.add('Resultado publicado · ' + [linea, ...pagos].map(plantilla).join(' → '));
+      }
+    } else if (LINEA_REGEX.test(linea) || LINEA_REGEX_COMPACTA.test(linea) || LINEA_REGEX_MODALIDAD_PRIMERO.test(linea)) {
+      ejemplos.add('Plano publicado · ' + plantilla(linea));
+    }
+    if (ejemplos.size >= 24) break;
+  }
+  if (pizarra) ejemplos.add('Pizarra publicada · ' + plantilla(pizarra));
+  return [...ejemplos];
+}
+
+function patronDeParada(texto, msg) {
   const contenido = msg.message?.ephemeralMessage?.message || msg.message;
   const contexto = contenido?.extendedTextMessage?.contextInfo;
   const citado = contexto?.quotedMessage?.conversation || contexto?.quotedMessage?.extendedTextMessage?.text;
-  if (!mensajeId || !contexto?.stanzaId || !citado || citado.length > 240 || texto.length > 100) return;
+  if (!contexto?.stanzaId || !citado || citado.length > 240 || texto.length > 100) return null;
   const oferta = interpretarOferta(citado);
-  // También reúne variantes que el lector actual todavía considera incompletas.
-  if (!oferta && !/^(?:jueg\w*|jug\w*|consig\w*|doy|recibo)\b/i.test(citado.trim())) return;
+  if (!oferta && !/^(?:jueg\w*|jug\w*|consig\w*|doy|recibo)\b/i.test(citado.trim())) return null;
   const respuesta = interpretarRespuesta(texto);
   const clara = /^(?:aceptad[oa]|confirmad[oa]|confirmo|rechazad[oa]|rechazo|anulad[oa])\s*[.!]?$/i.test(texto.trim());
-  if (!respuesta && !clara) return;
-  const ejemplo = plantilla(citado) + ' → ' + plantilla(texto);
+  if (!respuesta && !clara) return null;
+  return plantilla(citado) + ' → ' + plantilla(texto);
+}
+
+async function observar({ grupoId, remoteJid, texto, msg }) {
+  const mensajeId = msg.key?.id;
+  if (!mensajeId) return;
+  const patrones = patronesDePlano(texto);
+  const parada = patronDeParada(texto, msg);
+  if (parada) patrones.push(parada);
+  if (!patrones.length) return;
   const huella = createHash('sha256').update(mensajeId).digest('hex');
   await db.query(
     `INSERT INTO hipismo_chat_observaciones (grupo_id, chat_jid, ejemplo, ultimo_mensaje)
-     VALUES ($1, $2, $3, $4)
+     SELECT $1, $2, ejemplo, $4 FROM unnest($3::text[]) AS patrones(ejemplo)
      ON CONFLICT (grupo_id, chat_jid, ejemplo) DO UPDATE
      SET veces = hipismo_chat_observaciones.veces + 1, ultimo_mensaje = EXCLUDED.ultimo_mensaje, visto_en = now()
      WHERE hipismo_chat_observaciones.ultimo_mensaje <> EXCLUDED.ultimo_mensaje`,
-    [grupoId, remoteJid, ejemplo, huella]
+    [grupoId, remoteJid, patrones, huella]
   );
 }
 
-module.exports = { observar, plantilla };
+module.exports = { observar };
