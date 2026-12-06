@@ -112,6 +112,7 @@ regresion.forEach(([linea, esperado]) => {
     const u = String(url);
     if (u.includes('/soccer/fifa.worldq.conmebol/')) {
       return {
+        ok: true,
         json: async () => ({
           events: [{
             id: 'espn-conmebol-1',
@@ -128,7 +129,7 @@ regresion.forEach(([linea, esperado]) => {
       };
     }
     if (u.includes('/soccer/')) {
-      return { json: async () => ({ events: [] }) }; // las demás 16 competencias: sin partidos ese día
+      return { ok: true, json: async () => ({ events: [] }) }; // las demás 16 competencias: sin partidos ese día
     }
     throw new Error('URL inesperada en la prueba: ' + url);
   };
