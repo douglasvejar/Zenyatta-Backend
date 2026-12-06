@@ -1,3 +1,5 @@
+const { consultarMarcadoresESPN } = require('./espnScoreboard');
+
 // =================================================================
 // CONECTOR A LA API DE NCAAF / fútbol americano universitario (vía la
 // misma API "oculta"/no oficial de ESPN que ya usa nflApi.js)
@@ -57,8 +59,8 @@ async function obtenerResultadosNCAAF(fechaISO) {
     // agregó división II/III: ESPN no las cubre de forma confiable en esta
     // misma API "oculta", y no son ligas que se apuesten en la práctica.
     const [resFbs, resFcs] = await Promise.all([
-      fetch('https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=' + fechaCompacta + '&groups=80').then(r => r.json()).catch(() => ({ events: [] })),
-      fetch('https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?dates=' + fechaCompacta + '&groups=81').then(r => r.json()).catch(() => ({ events: [] }))
+      consultarMarcadoresESPN('football/college-football', 'dates=' + fechaCompacta + '&groups=80').catch(() => ({ events: [] })),
+      consultarMarcadoresESPN('football/college-football', 'dates=' + fechaCompacta + '&groups=81').catch(() => ({ events: [] }))
     ]);
     // Combina los eventos de los 2 grupos, evitando contar 2 veces un mismo
     // partido si por algún motivo ESPN lo listara en ambos (no debería

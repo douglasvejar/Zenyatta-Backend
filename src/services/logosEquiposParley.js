@@ -1,3 +1,5 @@
+const { consultarMarcadoresESPN } = require('./espnScoreboard');
+
 // =================================================================
 // LOGOS DE EQUIPO PARA LA CALCULADORA PARLEY Y LA PESTAÑA PARLEYS
 // (01-10-2026, a pedido del usuario: "agrega a cada equipo su logo igual
@@ -89,9 +91,7 @@ async function obtenerMapaLogosMLB() {
 async function obtenerLogosDeFecha(ruta, fecha) {
   const mapa = {};
   try {
-    const res = await fetch('https://site.api.espn.com/apis/site/v2/sports/' + ruta + '/scoreboard?dates=' + fecha);
-    if (!res.ok) return mapa;
-    const json = await res.json();
+    const json = await consultarMarcadoresESPN(ruta, 'dates=' + fecha);
     (json.events || []).forEach(ev => {
       const comp = ev.competitions && ev.competitions[0];
       if (!comp || !comp.competitors) return;

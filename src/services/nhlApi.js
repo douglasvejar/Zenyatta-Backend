@@ -1,3 +1,5 @@
+const { consultarMarcadoresESPN } = require('./espnScoreboard');
+
 // =================================================================
 // CONECTOR A LA API DE NHL (vía la API "oculta"/no oficial de ESPN)
 // =================================================================
@@ -23,8 +25,7 @@ async function obtenerResultadosNHL(fechaISO) {
   const fechaCompacta = (fechaISO || '').replace(/-/g, '');
 
   try {
-    const res = await fetch('https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=' + fechaCompacta);
-    const json = await res.json();
+    const json = await consultarMarcadoresESPN('hockey/nhl', 'dates=' + fechaCompacta);
 
     (json.events || []).forEach(ev => {
       const comp = ev.competitions && ev.competitions[0];

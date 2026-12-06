@@ -1,3 +1,5 @@
+const { consultarMarcadoresESPN } = require('./espnScoreboard');
+
 // =================================================================
 // CONECTOR A LA API DE FÚTBOL (vía la API "oculta"/no oficial de ESPN)
 // =================================================================
@@ -95,8 +97,7 @@ const LIGAS_SOCCER = [
 async function obtenerResultadosDeLiga(slug, nombreLiga, fechaCompacta) {
   const datos = {};
   try {
-    const res = await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/' + slug + '/scoreboard?dates=' + fechaCompacta);
-    const json = await res.json();
+    const json = await consultarMarcadoresESPN('soccer/' + slug, 'dates=' + fechaCompacta);
 
     (json.events || []).forEach(ev => {
       const comp = ev.competitions && ev.competitions[0];

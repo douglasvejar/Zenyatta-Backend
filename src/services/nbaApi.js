@@ -1,3 +1,5 @@
+const { HOSTS_ESPN } = require('./espnScoreboard');
+
 // =================================================================
 // CONECTOR A LA API DE NBA (vía la API "oculta"/no oficial de ESPN)
 // =================================================================
@@ -34,11 +36,11 @@ async function obtenerResultadosNBA(fechaISO) {
     // 28-10-2026: ESPN a veces responde 200 pero con el cuerpo VACÍO o cortado ("Unexpected end of JSON input", visto en tickets de
     // JEIFRE con Celtics/Lakers). Ahora se lee como texto para detectarlo, se reintenta hasta 3 veces con espera creciente y, desde el
     // 2º intento, se prueba también el servidor alterno de ESPN (mismo formato de datos).
-    const HOSTS_ESPN = ['https://site.api.espn.com', 'https://site.web.api.espn.com', 'https://site.api.espn.com'];
+    const hosts = [...HOSTS_ESPN, HOSTS_ESPN[0]];
     let json = null;
     for (let intento = 1; intento <= 3 && !json; intento++) {
       try {
-        const res = await fetch(HOSTS_ESPN[intento - 1] + '/apis/site/v2/sports/basketball/nba/scoreboard?dates=' + fechaCompacta, { signal: AbortSignal.timeout(10000) });
+        const res = await fetch(hosts[intento - 1] + '/apis/site/v2/sports/basketball/nba/scoreboard?dates=' + fechaCompacta, { signal: AbortSignal.timeout(10000) });
         if (res.ok === false) throw new Error('ESPN respondió ' + res.status);
         if (typeof res.text === 'function') {
           const cuerpo = await res.text();

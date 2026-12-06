@@ -1,3 +1,5 @@
+const { consultarMarcadoresESPN } = require('./espnScoreboard');
+
 // =================================================================
 // CONECTOR A LA API DE NFL (vía la API "oculta"/no oficial de ESPN)
 // =================================================================
@@ -22,8 +24,7 @@ async function obtenerResultadosNFL(fechaISO) {
   const fechaCompacta = (fechaISO || '').replace(/-/g, ''); // 'YYYY-MM-DD' -> 'YYYYMMDD' (formato que pide ESPN)
 
   try {
-    const res = await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=' + fechaCompacta);
-    const json = await res.json();
+    const json = await consultarMarcadoresESPN('football/nfl', 'dates=' + fechaCompacta);
 
     (json.events || []).forEach(ev => {
       const comp = ev.competitions && ev.competitions[0];

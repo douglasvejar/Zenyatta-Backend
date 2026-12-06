@@ -69,7 +69,7 @@ function evaluar(texto, nba) {
   global.fetch = async (u) => { intentos++; urls.push(String(u)); return { ok: true, text: async () => '{"events":[' }; };
   nba = await obtenerResultadosNBA('2026-10-26');
   check(intentos === 3 && nba.__meta.error === 'ESPN respondió incompleto' && !/Unexpected end/.test(nba.__meta.error), '7b) Si siempre llega cortado, el motivo es claro (sin "Unexpected end of JSON input")');
-  check(/site\.web\.api\.espn\.com/.test(urls[1]), '7c) El 2º intento prueba el servidor alterno de ESPN');
+  check(/site\.web\.api\.espn\.com/.test(urls[0]) && /site\.api\.espn\.com/.test(urls[1]), '7c) El 2º intento prueba el servidor alterno de ESPN');
 
   console.error = silencio;
   console.log('\n' + pasaron + ' pruebas OK, ' + fallaron + ' fallaron.');
