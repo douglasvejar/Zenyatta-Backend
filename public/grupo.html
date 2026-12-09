@@ -650,15 +650,38 @@
     place-items: center;
     background: radial-gradient(ellipse at center, rgba(12, 22, 24, .88), transparent 72%);
   }
-  .login-logo-principal img {
+  .login-logo-principal > img, .login-logo-principal > svg {
     display: block;
     width: min(100%, 460px);
     height: auto;
+    aspect-ratio: 1;
     filter: drop-shadow(0 14px 24px rgba(0, 0, 0, .65));
+  }
+  .login-logo-principal > svg { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .login-logo-principal > svg { display: block; }
+    .login-logo-principal > img { display: none; }
+    .login-logo-principal :is(.bot-torso, .bot-brazo, .bot-pie) { animation-duration: 3.5s; animation-timing-function: ease-in-out; }
+    .login-logo-principal .bot-torso { transform-origin: 166px 296px; animation-name: bot-enderezarse; }
+    .login-logo-principal .bot-brazo { transform-origin: 101px 203px; animation-name: bot-onda; }
+    .login-logo-principal .bot-pie { transform-origin: 179px 346px; animation-name: bot-bajar-pie; }
+  }
+  @keyframes bot-enderezarse {
+    0%, 6%, 100% { transform: rotate(0); }
+    32%, 76% { transform: rotate(-7deg); }
+  }
+  @keyframes bot-bajar-pie {
+    0%, 6%, 100% { transform: none; }
+    31%, 76% { transform: scaleY(1.18) rotate(24deg); }
+  }
+  @keyframes bot-onda {
+    0%, 27%, 82%, 100% { transform: rotate(0); }
+    42%, 63% { transform: rotate(-21deg); }
+    52%, 73% { transform: rotate(-6deg); }
   }
   @media (max-width: 720px) {
     .login-presentacion { grid-template-columns: minmax(0, 380px); justify-content: center; gap: 12px; }
-    .login-logo-principal img { width: clamp(145px, 40vw, 210px); }
+    .login-logo-principal > img, .login-logo-principal > svg { width: clamp(145px, 40vw, 210px); }
   }
   .login-shell .container {
     --login-lima: #d5fa7e;
@@ -1098,8 +1121,34 @@
     <video class="fondo-video-login" id="videoFondoLogin" data-src="videos/ludox-acceso-deportivo.mp4" preload="none" muted playsinline loop></video>
   </div>
   <div class="login-presentacion">
-    <div class="login-logo-principal">
-      <img src="img/logo-ludox.png" alt="Robot de Ludox apoyado en el logo verde" width="640" height="640">
+    <div class="login-logo-principal" role="img" aria-label="Robot de Ludox junto al logo verde">
+      <img src="img/logo-ludox.png?v=robot-verde" alt="" width="640" height="640">
+      <svg viewBox="0 0 640 640" aria-hidden="true" focusable="false">
+        <defs>
+          <image id="bot-logo-original" href="img/logo-ludox.png?v=robot-verde" width="640" height="640"/>
+          <linearGradient id="bot-logo-columna" x2=".25" y2="1" gradientUnits="objectBoundingBox">
+            <stop stop-color="#9ef300"/>
+            <stop offset=".6" stop-color="#55d400"/>
+            <stop offset="1" stop-color="#287500"/>
+          </linearGradient>
+          <clipPath id="bot-simbolo"><path d="M285 88H640V513H257V466L269 454V287L286 251V218L289 181L284 158Z"/></clipPath>
+          <clipPath id="bot-letras"><rect y="514" width="640" height="126"/></clipPath>
+          <clipPath id="bot-cuerpo-fijo"><path d="M144 242L215 255L231 286L215 334L185 353L184 392L187 439L199 487V510H93L97 473L112 454L120 423L125 384L115 344L113 310L122 271Z"/></clipPath>
+          <clipPath id="bot-cuerpo-alto"><path d="M126 109L130 55L162 20L221 16L273 52L285 77L287 108L278 134L269 152L285 164L290 189L284 220L286 253L268 276L227 305L188 305L157 309L122 286L124 267L145 237L145 217L132 221L107 217L99 194L126 177L152 154L133 140Z"/></clipPath>
+          <clipPath id="bot-brazo-saludo"><path d="M70 198L80 170L93 148L103 137L103 112L118 106L127 121L127 142L137 153L134 181L121 207L113 223L94 229L76 219Z"/></clipPath>
+          <clipPath id="bot-pie-apoyado"><path d="M169 327L193 329L222 341L249 349L275 353L284 372L280 400L281 427L271 455L255 467L236 463L222 445L212 414L194 390L172 379L154 364L153 344Z"/></clipPath>
+        </defs>
+        <!-- Símbolo y letras fijos. La columna cubre la parte que tapa el robot al apoyarse. -->
+        <path fill="url(#bot-logo-columna)" d="M272 93Q291 94 306 106L305 469L262 467L272 447Z"/>
+        <use href="#bot-logo-original" clip-path="url(#bot-simbolo)"/>
+        <use href="#bot-logo-original" clip-path="url(#bot-letras)"/>
+        <use href="#bot-logo-original" clip-path="url(#bot-cuerpo-fijo)"/>
+        <g class="bot-pie"><use href="#bot-logo-original" clip-path="url(#bot-pie-apoyado)"/></g>
+        <g class="bot-torso">
+          <use href="#bot-logo-original" clip-path="url(#bot-cuerpo-alto)"/>
+          <g class="bot-brazo"><use href="#bot-logo-original" clip-path="url(#bot-brazo-saludo)"/></g>
+        </g>
+      </svg>
     </div>
     <div class="container">
       <!-- "Deportes Zenyatta" era el nombre del negocio original para el que
