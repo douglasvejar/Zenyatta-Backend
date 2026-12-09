@@ -119,3 +119,8 @@
 @media (prefers-reduced-motion:reduce) {
   #vistaContable .ct-lateral button { transition:none; }
 }
+
+#vistaContable [data-pago-vinculado] { flex-basis:100%; min-width:0; padding:12px; border:1px solid #c9d6e8; border-radius:8px; }
+#vistaContable [data-pago-vinculado] legend { padding:0 5px; color:#304663; font-size:.88rem; font-weight:650; }
+#vistaContable .ct-cotizacion { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:8px 12px; background:#f1f5fb; border:1px solid #c9d6e8; border-radius:8px; color:#263f65; }
+#vistaContable .ct-cotizacion[hidden] { display:none; }

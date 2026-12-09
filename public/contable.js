@@ -27,6 +27,8 @@
   const post = (ruta, datos) => solicitar(base + ruta, { method: 'POST', body: JSON.stringify(datos) });
   const numero = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let estado, previa, importacionRevision, fechaRevision, revision = 0, esperando = false, destinoExportacion, vistaActual = 'resumen';
+  let revisionTasa = 0;
+  let cotizacionPago;
   const importe = n => numero.format(n / 100) + ' ' + estado.libro.moneda;
 
   function tabla(encabezados, filas, columnasImporte = []) {
@@ -57,7 +59,7 @@
 
   function mostrarAcceso() {
     sessionStorage.removeItem(claveLocal);
-    estado = previa = destinoExportacion = null;
+    estado = previa = destinoExportacion = cotizacionPago = null;
     contenido.replaceChildren();
     catalogo.replaceChildren();
     acceso.hidden = false;
@@ -93,7 +95,7 @@
     if (estado?.libro.id !== id) vistaActual = 'resumen';
     estado = datos;
     estado.filtros = filtros || { cliente: '', desde: datos.hoy.slice(0, 4) + '-01-01', hasta: datos.hoy };
-    previa = importacionRevision = null;
+    previa = importacionRevision = cotizacionPago = null;
     renderLibro();
   }
 
@@ -180,8 +182,29 @@
           .map(m => opcion(m.id, m.fecha + ' · ' + m.cliente + ' · ' + etiquetas[m.tipo] + ' · ' + importe(Math.abs(Number(m.centavos))))).join('')}</select></label>
         <label>Fecha <input type="date" name="fecha" min="${libro.inicio}" max="${hoy}" value="${hoy}" required></label>
         <label data-monto>Monto <input name="monto" inputmode="decimal" placeholder="0,00"></label>
-        <label data-metodo>Método <input name="metodo" maxlength="100" placeholder="Transferencia, efectivo…"></label>
+        <label data-moneda-pago hidden>Moneda del pago <select name="monedaPago">
+          <option value="USD" ${libro.moneda === 'USD' ? 'selected' : ''}>USD</option>
+          <option value="BS" ${libro.moneda === 'BS' ? 'selected' : ''}>Bolívares</option></select></label>
+        <label data-fuente hidden>Tasa de cambio <select name="fuenteTasa"><option value="bcv">BCV</option>
+          <option value="binance">Binance P2P (USDT/VES)</option></select></label>
+        <div class="ct-lista ct-cotizacion" data-cotizacion hidden>
+          <output aria-live="polite"></output>
+          ${boton('Actualizar tasa', 'type="button" data-recargar-tasa')}
+        </div>
+        <label data-metodo>Método <input name="metodo" maxlength="100" placeholder="Zelle, transferencia, efectivo…"></label>
+        <label data-banco hidden>Banco o plataforma <input name="banco" maxlength="100" placeholder="Banco de Venezuela, Zelle…"></label>
         <label>Referencia o nota <input name="referencia" maxlength="240"></label>
+        <fieldset data-pago-vinculado hidden>
+          <legend>Aplicar el cobro al pago de otro cliente</legend>
+          <div class="ct-form">
+            <label>Cliente destinatario <select name="cuentaDestino">
+              ${opcion('', 'Solo registrar el cobro')}${pendientes.filter(c => c.saldo < 0).map(c => opcion(JSON.stringify([c.semana,c.cliente]),
+                c.cliente + ' · ' + c.semana + ' · Por pagar ' + importe(-c.saldo))).join('')}
+            </select></label>
+            <label data-banco-destino hidden>Banco o plataforma destino <input name="bancoDestino" maxlength="100"></label>
+            <label data-ref-destino hidden>Referencia del pago enviado <input name="referenciaDestino" maxlength="240"></label>
+          </div>
+        </fieldset>
         ${boton('Guardar movimiento')}
       </form></section>
       <section class="ct-area" id="ct-resumen" data-area="resumen" aria-labelledby="ct-titulo-resumen">
@@ -207,6 +230,7 @@
     for (const botonNav of contenido.querySelectorAll('[data-vista]')) {
       botonNav.setAttribute('aria-pressed', botonNav.dataset.vista === vista ? 'true' : 'false');
     }
+    if (vista === 'movimientos') refrescarTasa(contenido.querySelector('[data-mov]'));
     if (enfocar) contenido.querySelector('[data-area]:not([hidden]) h2')?.focus();
   }
 
@@ -214,21 +238,85 @@
     const f = contenido.querySelector('[data-mov]');
     const tipo = f.elements.tipo.value;
     const inicial = tipo === 'inicial', reversion = tipo === 'reversion', compensacion = tipo === 'compensacion';
+    const esPago = tipo === 'cobro' || tipo === 'pago';
+    const requiereTasa = esPago && f.elements.monedaPago.value !== estado.libro.moneda;
+    const pagoVinculado = tipo === 'cobro' && Boolean(f.elements.cuentaDestino.value);
     const campos = { partida: !inicial && !reversion, cliente: inicial, origen: inicial, sentido: inicial,
-      monto: !reversion, metodo: tipo === 'cobro' || tipo === 'pago', destino: compensacion, reversion };
+      monto: !reversion, metodo: esPago, banco: esPago, 'moneda-pago': esPago, fuente: requiereTasa,
+      destino: compensacion, reversion, 'banco-destino': pagoVinculado, 'ref-destino': pagoVinculado };
+    f.querySelector('[data-cotizacion]').hidden = !requiereTasa;
+    const vinculo = f.querySelector('[data-pago-vinculado]');
+    vinculo.hidden = vinculo.disabled = tipo !== 'cobro';
     for (const [nombre, visible] of Object.entries(campos)) {
       const label = f.querySelector('[data-' + nombre + ']');
       label.hidden = !visible;
       const input = label.querySelector('input, select');
       input.disabled = !visible;
-      input.required = visible && !['metodo', 'sentido'].includes(nombre);
+      input.required = visible && !['metodo', 'sentido', 'banco', 'banco-destino', 'ref-destino'].includes(nombre);
     }
     f.elements.referencia.required = reversion;
+    for (const opcionCuenta of f.elements.cuenta.options) {
+      if (!opcionCuenta.value) continue;
+      const [semana, cliente] = JSON.parse(opcionCuenta.value);
+      const saldo = estado.cuentas.find(c => c.semana === semana && c.cliente === cliente)?.saldo || 0;
+      const valida = tipo === 'pago' ? saldo < 0 : saldo > 0;
+      opcionCuenta.hidden = opcionCuenta.disabled = !valida;
+      if (!valida && opcionCuenta.selected) f.elements.cuenta.value = '';
+    }
     const seleccion = f.elements.cuenta.value ? JSON.parse(f.elements.cuenta.value) : [];
     if (compensacion) {
       f.elements.semanaDestino.innerHTML = opcion('', 'Elige el premio') + estado.cuentas
         .filter(c => c.cliente === seleccion[1] && c.saldo < 0)
         .map(c => opcion(c.semana, c.semana + ' · ' + importe(-c.saldo))).join('');
+    }
+  }
+
+  function consultarClaveTasa(form) {
+    if (form.elements.fuenteTasa.disabled || !form.elements.fecha.value) return '';
+    return form.elements.fuenteTasa.value + ':' + form.elements.fecha.value;
+  }
+
+  function mostrarTasa(form) {
+    const cotizacion = cotizacionPago?.tasa;
+    if (!cotizacion || cotizacionPago.clave !== consultarClaveTasa(form)) return;
+    const { tasa, fuente, vigencia, fecha } = cotizacion;
+    const valor = Number(tasa);
+    const digitado = form.elements.monto.value.trim();
+    const monto = /^\d+(?:[.,]\d{1,2})?$/.test(digitado) ? Number(digitado.replace(',', '.')) : null;
+    const esBs = form.elements.monedaPago.value === 'BS';
+    const precio = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 6 }).format(valor);
+    const equivalente = monto === null ? '' : ' · Equivale a ' + importe(Math.round((esBs ? monto / valor : monto * valor) * 100));
+    form.querySelector('output').textContent = (fuente === 'bcv' ? 'BCV' : 'Binance P2P') + ' · ' + precio +
+      (fuente === 'bcv' ? ' Bs/USD' : ' Bs/USDT (referencia)') + (fecha === vigencia ? '' : ' · Vigente desde ' + vigencia) + equivalente;
+  }
+
+  async function refrescarTasa(form, forzar = false) {
+    if (!form || vistaActual !== 'movimientos') return;
+    const clave = consultarClaveTasa(form);
+    if (!clave) {
+      revisionTasa++;
+      cotizacionPago = null;
+      return;
+    }
+    if (!forzar && cotizacionPago?.clave === clave && cotizacionPago.tasa) {
+      mostrarTasa(form);
+      return;
+    }
+    const solicitud = ++revisionTasa;
+    if (cotizacionPago?.clave !== clave) cotizacionPago = null;
+    const output = form.querySelector('output');
+    if (!cotizacionPago) output.textContent = 'Consultando tasa…';
+    const params = new URLSearchParams({ fuente: form.elements.fuenteTasa.value, fecha: form.elements.fecha.value });
+    try {
+      const tasa = await solicitar(base + '/' + estado.libro.id + '/tasa?' + params);
+      if (solicitud !== revisionTasa || !form.isConnected) return;
+      cotizacionPago = { clave, tasa };
+      mostrarTasa(form);
+    } catch (error) {
+      if (solicitud === revisionTasa && form.isConnected) {
+        cotizacionPago = null;
+        output.textContent = error.message;
+      }
     }
   }
 
@@ -346,8 +434,13 @@
     const comision = produccion.some(f => f[4] === null) ? null : produccion.reduce((s, f) => s + f[4], 0);
     const alCierre = c => cierrePorSemana.get(c.semana)?.hasta || c.semana;
     const dias = c => Math.max(0, (Date.parse(hasta) - Date.parse(alCierre(c))) / 86400000);
-    const registros = movimientosPeriodo.map(m => [m.fecha, m.semana, m.cliente, etiquetas[m.tipo],
-      Number(m.centavos), m.metodo, m.referencia, m.actor, m.id]);
+    const registros = movimientosPeriodo.map(m => {
+      const pago = m.detalle_pago;
+      const tasa = pago?.tasa;
+      return [m.fecha, m.semana, m.cliente, etiquetas[m.tipo], Number(m.centavos), m.metodo,
+        pago?.banco || '', m.referencia, pago?.moneda || '', pago ? pago.centavos / 100 : null,
+        tasa ? Number(tasa.tasa) : null, tasa?.fuente || '', tasa?.vigencia || '', pago?.clienteVinculado || '', m.actor, m.id];
+    });
     const nombreOrigen = { excel: 'Excel', lista: 'Lista', foto: 'Foto' };
     const versiones = historialPeriodo.flatMap(c => {
       if (!cliente) return [[c.desde, c.hasta, c.version, c.creado_en.slice(0, 10), c.datos.comision, nombreOrigen[c.datos.origen] || 'Grupo']];
@@ -360,7 +453,7 @@
       ['Producción semanal', ['Desde', 'Hasta', 'Pierden (neto)', 'Ganan (neto)', cliente ? 'Comisión atribuida' : 'Comisión del grupo', 'Versión'], produccion, [2, 3, 4]],
       ['Producción mensual', ['Mes', 'Pierden (neto)', 'Ganan (neto)', cliente ? 'Comisión atribuida' : 'Comisión del grupo'], [...meses.values()], [1, 2, 3]],
       ['Detalle por cliente y semana', ['Desde', 'Hasta', 'Cliente', 'Ganado', 'Perdido', 'Saldo del cliente', 'Comisión atribuida'], desglose, [3, 4, 5, 6]],
-      ['Movimientos', ['Fecha', 'Semana aplicada', 'Cliente', 'Tipo', 'Impacto en cuenta', 'Método', 'Referencia', 'Registrado por', 'ID'], registros, [4]],
+      ['Movimientos', ['Fecha', 'Semana aplicada', 'Cliente', 'Tipo', 'Impacto en cuenta', 'Método', 'Banco o plataforma', 'Referencia', 'Moneda del pago', 'Monto original', 'Tasa aplicada', 'Fuente', 'Vigencia', 'Cliente vinculado', 'Registrado por', 'ID'], registros, [4]],
       ['Historial de cierres', ['Desde', 'Hasta', 'Versión', 'Fecha de registro', cliente ? 'Saldo del cliente' : 'Comisión', 'Origen'], versiones, [4]]
     ];
     const indicadores = [['Me deben al corte', porCobrar], ['Debo al corte', porPagar],
@@ -449,7 +542,12 @@
     } else if (f.matches('[data-mov]')) {
       operar(async () => {
         if (datos.cuenta) [datos.semana, datos.cliente] = JSON.parse(datos.cuenta);
+        if (datos.cuentaDestino) [datos.semanaDestino, datos.clienteDestino] = JSON.parse(datos.cuentaDestino);
         const clave = JSON.stringify([estado.libro.id, datos]);
+        if (!f.elements.fuenteTasa.disabled) {
+          if (!cotizacionPago?.tasa || cotizacionPago.clave !== consultarClaveTasa(f)) throw new Error('Consulta la tasa antes de guardar el pago.');
+          datos.tasaId = cotizacionPago.tasa.id;
+        }
         if (intentoMovimiento?.clave !== clave) intentoMovimiento = { clave, id: crypto.randomUUID() };
         await post('/' + estado.libro.id + '/movimientos', { ...datos, id: intentoMovimiento.id });
         await abrirLibro(estado.libro.id, estado.filtros);
@@ -465,6 +563,7 @@
   });
 
   panel.addEventListener('input', event => {
+    if (event.target.matches('[data-mov] [name=monto]')) mostrarTasa(event.target.form);
     if (event.target.closest('[data-importar]') && importacionRevision) {
       previa = importacionRevision = null;
       contenido.querySelector('[data-previa-resultado]').replaceChildren();
@@ -496,7 +595,10 @@
       contenido.replaceChildren();
       if (id) operar(() => abrirLibro(id));
     }
-    if (event.target.matches('[data-mov] [name=tipo], [data-mov] [name=cuenta]')) ajustarMovimiento();
+    if (event.target.matches('[data-mov] [name=tipo], [data-mov] [name=cuenta], [data-mov] [name=monedaPago], [data-mov] [name=fuenteTasa], [data-mov] [name=fecha], [data-mov] [name=cuentaDestino]')) {
+      ajustarMovimiento();
+      refrescarTasa(event.target.form);
+    }
   });
 
   panel.addEventListener('click', event => {
@@ -506,6 +608,7 @@
       const form = contenido.querySelector('[data-mov]');
       form.elements.tipo.value = event.target.dataset.registrar;
       ajustarMovimiento();
+      refrescarTasa(form);
       form.elements.cuenta.focus();
     }
     if (event.target.matches('[data-importar-atajo]')) {
@@ -514,6 +617,7 @@
       opciones.open = true;
       opciones.querySelector('summary').focus();
     }
+    if (event.target.matches('[data-recargar-tasa]')) refrescarTasa(event.target.closest('form'), true);
     if (event.target.matches('[data-plantilla]')) operar(descargarPlantilla);
     if (event.target.matches('[data-salir]') && !esperando) mostrarAcceso();
     if (event.target.matches('[data-confirmar]') && previa) {
@@ -530,6 +634,9 @@
     }
     if (event.target.matches('[data-excel]')) operar(exportar);
   });
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && !esperando) refrescarTasa(contenido.querySelector('[data-mov]'), true);
+  }, 5 * 60 * 1000);
   window.cargarContable = id => operar(() => cargarCatalogo(id || estado?.libro.id));
   if (cuentaPropia && !sessionStorage.getItem(claveLocal)) mostrarAcceso();
   else window.cargarContable();

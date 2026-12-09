@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const asyncHandler = require('../middleware/asyncHandler');
+const { cotizar, convertirCentavos } = require('../services/contableTasas');
 const { calcularManual, extraerLista } = require('../services/contableImportacion');
 const { hoy, esFecha, exigir, prepararEsquema, calcularCierre, obtenerCuentas } = require('../services/contable');
 
@@ -138,7 +139,7 @@ function vigentes(historial) {
 
 async function leerMovimientos(tx, id) {
   const { rows } = await tx.query(
-    `SELECT id, semana::text, cliente, fecha::text, tipo, centavos, metodo, referencia, contraparte, creado_en, actor, lote
+    `SELECT id, semana::text, cliente, fecha::text, tipo, centavos, metodo, referencia, contraparte, creado_en, actor, lote, detalle_pago
        FROM contable_movimientos WHERE libro_id = $1 ORDER BY fecha, creado_en, id`, [id]);
   return rows;
 }
@@ -270,12 +271,22 @@ router.post('/:id/cierres', ruta(async (req, res) => {
   res.json({ version });
 }));
 
+router.get('/:id/tasa', ruta(async (req, res) => {
+  const libro = await libroAutorizado(db, req);
+  exigir(libro.inicio, 'Configura esta cuenta en el portal de Contable.');
+  res.json(await cotizar(db, req.query.fuente, req.query.fecha));
+}));
+
 router.post('/:id/movimientos', ruta(async (req, res) => {
-  const { id, semana, fecha, tipo, monto, semanaDestino, contraparte } = req.body;
+  const { id, semana, fecha, tipo, monto, semanaDestino, contraparte, monedaPago, tasaId } = req.body;
+  const clienteDestino = texto(req.body.clienteDestino, 240);
+  const banco = texto(req.body.banco, 100);
+  const bancoDestino = texto(req.body.bancoDestino, 100);
+  const referenciaDestino = texto(req.body.referenciaDestino, 240);
   const cliente = texto(req.body.cliente, 240);
   const metodo = texto(req.body.metodo, 100);
   const referencia = texto(req.body.referencia, 240);
-  const importe = typeof monto === 'string' && /^\d{1,12}(?:[.,]\d{1,2})?$/.test(monto)
+  const importeOriginal = typeof monto === 'string' && /^\d{1,12}(?:[.,]\d{1,2})?$/.test(monto)
     ? Math.round(Number(monto.replace(',', '.')) * 100) : 0;
   exigir(typeof id === 'string' && uuid.test(id) && esFecha(fecha) && fecha <= hoy(), 'Revisa la fecha del movimiento.');
   exigir(['cobro', 'pago', 'inicial', 'compensacion', 'reversion'].includes(tipo), 'Elige un tipo de movimiento.');
@@ -284,11 +295,12 @@ router.post('/:id/movimientos', ruta(async (req, res) => {
     exigir(libro.inicio, 'Configura esta cuenta en el portal de Contable.');
     const movimientos = await leerMovimientos(tx, libro.id);
     if (movimientos.some(m => m.id === id)) return;
-    async function guardar(movId, periodo, nombre, clase, valor, reverso = null, lote = null) {
+    async function guardar(movId, periodo, nombre, clase, valor, extras = {}) {
+      const { reverso = null, lote = null, detalle = null, ref = referencia, via = metodo } = extras;
       await tx.query(
-        `INSERT INTO contable_movimientos (libro_id, id, semana, cliente, fecha, tipo, centavos, metodo, referencia, contraparte, actor, lote)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-        [libro.id, movId, periodo, nombre, fecha, clase, valor, metodo, referencia, reverso, req.nombreActor || 'Súper-admin', lote]);
+        `INSERT INTO contable_movimientos (libro_id, id, semana, cliente, fecha, tipo, centavos, metodo, referencia, contraparte, actor, lote, detalle_pago)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [libro.id, movId, periodo, nombre, fecha, clase, valor, via, ref, reverso, req.nombreActor || 'Súper-admin', lote, detalle]);
     }
     if (tipo === 'reversion') {
       const original = movimientos.find(m => m.id === contraparte && m.tipo !== 'reversion');
@@ -296,33 +308,60 @@ router.post('/:id/movimientos', ruta(async (req, res) => {
         !movimientos.some(m => m.contraparte === contraparte), 'El movimiento ya fue revertido o la corrección es inválida.', 409);
       const originales = original.lote ? movimientos.filter(m => m.lote === original.lote) : [original];
       for (const [indice, m] of originales.entries()) {
-        await guardar(indice ? randomUUID() : id, m.semana, m.cliente, tipo, -Number(m.centavos), m.id);
+        await guardar(indice ? randomUUID() : id, m.semana, m.cliente, tipo, -Number(m.centavos), { reverso: m.id, detalle: m.detalle_pago, via: m.metodo });
       }
       return;
     }
-    exigir(cliente && esFecha(semana) && importe > 0 && fecha >= semana && fecha >= libro.inicio,
+    exigir(cliente && esFecha(semana) && importeOriginal > 0 && fecha >= semana && fecha >= libro.inicio,
       'Completa el cliente, la semana, la fecha y el importe.');
     if (tipo === 'inicial') {
       exigir(['cobro', 'pago'].includes(req.body.sentido), 'Indica si el saldo inicial es por cobrar o por pagar.');
-      await guardar(id, semana, cliente, tipo, req.body.sentido === 'cobro' ? importe : -importe);
+      await guardar(id, semana, cliente, tipo, req.body.sentido === 'cobro' ? importeOriginal : -importeOriginal);
       return;
     }
     const cierres = vigentes(await leerCierres(tx, libro.id));
     const cuentas = obtenerCuentas(cierres, movimientos);
     const fechaOrigen = periodo => cierres.find(c => c.desde === periodo)?.hasta || periodo;
     exigir(fecha >= fechaOrigen(semana), 'La fecha es anterior al cierre del saldo.');
-    const saldoDe = periodo => cuentas.find(c => c.semana === periodo && c.cliente === cliente)?.saldo || 0;
+    const saldoDe = (periodo, nombre = cliente) => cuentas.find(c => c.semana === periodo && c.cliente === nombre)?.saldo || 0;
     const saldo = saldoDe(semana);
     if (tipo === 'compensacion') {
-      exigir(esFecha(semanaDestino) && fecha >= fechaOrigen(semanaDestino) && saldo >= importe && saldoDe(semanaDestino) <= -importe,
-        'La compensación supera el saldo por cobrar o el saldo por pagar de ese cliente.', 409);
-      await guardar(id, semana, cliente, tipo, -importe, null, id);
-      await guardar(randomUUID(), semanaDestino, cliente, tipo, importe, null, id);
+      exigir(esFecha(semanaDestino) && fecha >= fechaOrigen(semanaDestino) && saldo >= importeOriginal &&
+        saldoDe(semanaDestino) <= -importeOriginal, 'La compensación supera el saldo por cobrar o por pagar de ese cliente.', 409);
+      await guardar(id, semana, cliente, tipo, -importeOriginal, { lote: id });
+      await guardar(randomUUID(), semanaDestino, cliente, tipo, importeOriginal, { lote: id });
       return;
     }
+    const moneda = monedaPago || libro.moneda;
+    exigir(['BS', 'USD'].includes(moneda), 'Elige la moneda del pago.');
+    let tasa = null;
+    if (moneda !== libro.moneda) {
+      exigir(typeof tasaId === 'string' && uuid.test(tasaId), 'Consulta la tasa antes de guardar el pago.');
+      const { rows } = await tx.query(
+        `SELECT fuente, tasa, fecha::text, vigencia::text, consultada_en
+           FROM contable_tasas WHERE id = $1 AND fecha = $2`, [tasaId, fecha]);
+      tasa = rows[0];
+      exigir(tasa, 'La tasa no corresponde a la fecha del pago.', 409);
+      exigir(fecha < hoy() || Date.now() - new Date(tasa.consultada_en).getTime() <= 30 * 60000,
+        'La cotización venció. Actualiza la tasa antes de guardar.', 409);
+    }
+    const importe = convertirCentavos(importeOriginal, moneda, libro.moneda, tasa?.tasa);
     exigir(tipo === 'cobro' ? saldo >= importe : saldo <= -importe,
       'El importe supera el saldo pendiente de esa semana.', 409);
-    await guardar(id, semana, cliente, tipo, tipo === 'cobro' ? -importe : importe);
+    const detalle = { banco, moneda, centavos: importeOriginal, tasa: tasa || null };
+    if (clienteDestino) {
+      exigir(tipo === 'cobro' && clienteDestino !== cliente && esFecha(semanaDestino) && fecha >= fechaOrigen(semanaDestino),
+        'Elige otro cliente con un saldo por pagar y una semana válida.');
+      exigir(saldoDe(semanaDestino, clienteDestino) <= -importe,
+        'El importe supera el saldo por pagar al cliente destinatario.', 409);
+      await guardar(id, semana, cliente, 'cobro', -importe, { lote: id, detalle: { ...detalle, clienteVinculado: clienteDestino } });
+      await guardar(randomUUID(), semanaDestino, clienteDestino, 'pago', importe, {
+        lote: id, ref: referenciaDestino || referencia,
+        detalle: { ...detalle, banco: bancoDestino, clienteVinculado: cliente }
+      });
+      return;
+    }
+    await guardar(id, semana, cliente, tipo, tipo === 'cobro' ? -importe : importe, { detalle });
   });
   res.status(201).json({ id });
 }));

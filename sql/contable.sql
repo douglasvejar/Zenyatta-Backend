@@ -48,3 +48,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS contable_usuario_unico ON contable_libros(usua
 ALTER TABLE contable_libros ALTER COLUMN grupo_id DROP NOT NULL;
 ALTER TABLE contable_libros ALTER COLUMN inicio DROP NOT NULL;
 ALTER TABLE contable_libros ALTER COLUMN moneda DROP NOT NULL;
+ALTER TABLE contable_movimientos ADD COLUMN IF NOT EXISTS detalle_pago jsonb;
+CREATE TABLE IF NOT EXISTS contable_tasas (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  fuente text NOT NULL CHECK (fuente IN ('bcv', 'binance')),
+  fecha date NOT NULL,
+  vigencia date NOT NULL CHECK (vigencia <= fecha),
+  tasa numeric(16,6) NOT NULL CHECK (tasa > 0),
+  consultada_en timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS contable_tasas_por_dia ON contable_tasas (fuente, fecha, consultada_en DESC);
+ALTER TABLE contable_tasas ENABLE ROW LEVEL SECURITY;
