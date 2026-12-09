@@ -66,7 +66,7 @@ fakeExpress.Router = fakeExpressRouter;
 Module._load = function (request, parent, isMain) {
   if (request === 'pg') return { Pool: fakePool };
   if (request === 'express') return fakeExpress;
-  if (request === 'bcryptjs') return { hash: async () => 'hash', compare: async () => true };
+  if (request === 'bcryptjs') return { hash: async () => 'hash', hashSync: () => 'hash', compare: async () => true };
   if (request === 'jsonwebtoken') return { sign: () => 'fake.jwt.token', verify: () => ({ grupoId: 'x' }) };
   return originalLoad.apply(this, arguments);
 };

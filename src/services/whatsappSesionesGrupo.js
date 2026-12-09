@@ -325,9 +325,15 @@ async function reconciliar() {
 // Apagado limpio (SIGTERM de Railway): cierra los sockets y suelta los turnos para que el servidor nuevo tome las sesiones al instante.
 async function apagar() {
   if (latidoTimer) { try { clearInterval(latidoTimer); } catch (e) { /* nada */ } latidoTimer = null; }
-  const ids = [];
-  for (const [id, s] of sesiones.entries()) { s.cerrando = true; ids.push([id, s.turno]); cerrarSocket(s); s.turno = false; }
-  await deps.esperar(800); // deja terminar los guardados de llaves que estaban en curso
+  const ids = [], guardados = [];
+  for (const [id, s] of sesiones.entries()) {
+    s.cerrando = true;
+    ids.push([id, s.turno]);
+    cerrarSocket(s);
+    s.turno = false;
+    if (s.drenarAuth) guardados.push(s.drenarAuth());
+  }
+  await Promise.allSettled([...guardados, deps.esperar(800)]);
   for (const [id, tenia] of ids) { if (tenia) await deps.soltarTurno(id); }
   return ids.length;
 }
@@ -384,7 +390,7 @@ async function iniciarSesionInterna(grupoId) {
     s.ultimoError = null;
   }
   fs.mkdirSync(dir, { recursive: true });
-  const { state, saveCreds } = await deps.crearAuth(id, baileys, dir);
+  const { state, saveCreds, drenar } = await deps.crearAuth(id, baileys, dir);
   const yaTeniaSesion = !!(state && state.creds && state.creds.registered) || fs.existsSync(path.join(dir, 'creds.json'));
   console.log('[whatsappSesionesGrupo] Grupo ' + id + ': ' + (yaTeniaSesion ? 'retomando la sesión guardada (base de datos o carpeta ' + dir + ')' : 'sin sesión guardada (pedirá QR)'));
 
@@ -397,6 +403,7 @@ async function iniciarSesionInterna(grupoId) {
   if (s.gen !== gen || s.cerrando) return null;
   const sock = makeWASocket({ auth: state, version, syncFullHistory: false, shouldSyncHistoryMessage: () => false });
   s.sock = sock;
+  s.drenarAuth = drenar;
   // SIN BUFFER (19-11-2026): Baileys retiene los mensajes (ev.buffer) mientras procesa cada notificación y, tras reconectar, hasta
   // terminar de ponerse al día; con muchos mensajes pendientes o una consulta lenta eso significaba minutos de silencio (el bot
   // contestó una carrera abierta 4 min tarde). Este bot no necesita ese orden consolidado: se anula el buffer para que cada
