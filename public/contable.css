@@ -69,7 +69,7 @@
 #vistaContable .ct-encabezado-cuenta { margin:22px 0 18px; }
 #vistaContable .ct-encabezado-cuenta p { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:8px 0 0; }
 #vistaContable .ct-moneda { padding:2px 8px; border:1px solid #c6d4e7; border-radius:6px; background:#f8faff; color:#293c5c; font-size:.77rem; font-weight:750; }
-#vistaContable .ct-escritorio { display:grid; grid-template-columns:minmax(0, 1fr) 244px; grid-template-areas:"principal acciones"; gap:18px; align-items:start; }
+#vistaContable .ct-escritorio { display:grid; grid-template-columns:244px minmax(0, 1fr); grid-template-areas:"acciones principal"; gap:18px; align-items:start; }
 #vistaContable .ct-area { grid-area:principal; min-width:0; padding:22px 24px; background:#fff; border:1px solid #d5deeb; border-radius:12px; }
 #vistaContable .ct-area > h2, #vistaContable .ct-configuracion h2 { font-size:1.36rem; margin:0 0 17px; }
 #vistaContable .ct-configuracion { margin-top:20px; padding:24px; background:#fff; border:1px solid #d5deeb; border-radius:12px; }
