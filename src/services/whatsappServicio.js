@@ -1,4 +1,4 @@
-const { timingSafeEqual } = require('node:crypto');
+const { createHmac, timingSafeEqual } = require('node:crypto');
 
 const grupo = () => require('./whatsappSesionesGrupo');
 const general = () => require('./whatsappBot');
@@ -32,8 +32,15 @@ function remoto() { return Boolean(process.env.WHATSAPP_WORKER_URL); }
 
 function habilitado() { return remoto() || process.env.WHATSAPP_BOT_ACTIVADO === 'true'; }
 
+function tokenPrivado() {
+  if (process.env.WHATSAPP_WORKER_TOKEN) return process.env.WHATSAPP_WORKER_TOKEN;
+  if (!process.env.DATABASE_URL) return '';
+  // La referencia de Railway resuelve la misma conexión en ambos servicios.
+  return createHmac('sha256', process.env.DATABASE_URL).update('ludox-whatsapp-worker/v1').digest('hex');
+}
+
 function autorizado(valor) {
-  const esperado = process.env.WHATSAPP_WORKER_TOKEN;
+  const esperado = tokenPrivado();
   if (!esperado || typeof valor !== 'string') return false;
   const recibido = Buffer.from(valor);
   const secreto = Buffer.from('Bearer ' + esperado);
@@ -48,7 +55,7 @@ async function ejecutar(operacion, ...args) {
     const url = new URL('/operaciones/' + operacion, process.env.WHATSAPP_WORKER_URL);
     const respuesta = await fetch(url, {
       method: 'POST',
-      headers: { authorization: 'Bearer ' + process.env.WHATSAPP_WORKER_TOKEN, 'content-type': 'application/json' },
+      headers: { authorization: 'Bearer ' + tokenPrivado(), 'content-type': 'application/json' },
       body: JSON.stringify(args),
       redirect: 'error',
       signal: AbortSignal.timeout(60_000)

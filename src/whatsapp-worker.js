@@ -4,8 +4,8 @@ const express = require('express');
 const { randomUUID } = require('node:crypto');
 const { autorizado, operaciones, remoto } = require('./services/whatsappServicio');
 
-if (!process.env.DATABASE_URL || !process.env.WHATSAPP_WORKER_TOKEN || remoto()) {
-  throw new Error('El servicio de WhatsApp requiere DATABASE_URL y WHATSAPP_WORKER_TOKEN, sin WHATSAPP_WORKER_URL.');
+if (!process.env.DATABASE_URL || remoto()) {
+  throw new Error('El servicio de WhatsApp requiere DATABASE_URL y debe iniciarse sin WHATSAPP_WORKER_URL.');
 }
 
 process.env.WHATSAPP_GENERAL_EN_BD = 'true';
