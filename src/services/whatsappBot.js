@@ -1303,9 +1303,12 @@ async function iniciarBotWhatsApp() {
 
   const enBd = process.env.WHATSAPP_GENERAL_EN_BD === 'true';
   const authDb = require('./whatsappAuthDb');
-  if (enBd) await authDb.importarSesionDeArchivos(db, 'general', sessionDir);
+  if (enBd && await authDb.importarSesionDeArchivos(db, 'general', sessionDir)) {
+    console.info('[whatsappBot] Sesión general importada a PostgreSQL.');
+  }
   const auth = enBd ? await authDb.authEnBaseDeDatos(db, 'general', baileys) : await useMultiFileAuthState(sessionDir);
   const { state, saveCreds } = auth;
+  if (enBd) console.info('[whatsappBot] Sesión general en PostgreSQL:', state.creds.me ? 'vínculo existente' : 'sin vínculo previo');
 
   // "Error: Connection Failure ... at Object.decodeFrame (noise-handler.js)"
   // visto en vivo en Railway (15-09-2026), nunca llegaba a mostrar el QR:
@@ -1360,7 +1363,7 @@ async function iniciarBotWhatsApp() {
     if (qr) {
       estadoConexion.ultimoQr = qr;
       console.log('[whatsappBot] Escanea este código QR con el WhatsApp que va a "escuchar" el grupo (Ajustes > Dispositivos vinculados > Vincular un dispositivo):');
-      qrcode.generate(qr, { small: true });
+      if (!enBd) qrcode.generate(qr, { small: true });
     }
 
     if (connection === 'open') {
