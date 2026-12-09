@@ -27,6 +27,14 @@
   const post = (ruta, datos) => solicitar(base + ruta, { method: 'POST', body: JSON.stringify(datos) });
   const numero = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let estado, previa, importacionRevision, fechaRevision, revision = 0, esperando = false, destinoExportacion, vistaActual = 'resumen';
+  const vistasInforme = [
+    ['saldos', 'Saldos', [0]],
+    ['produccion', 'Producción', [1, 2, 3]],
+    ['movimientos', 'Movimientos', [4]],
+    ['historial', 'Historial de cierres', [5]]
+  ];
+  const fechaCorta = new Intl.DateTimeFormat('es-VE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  let vistaInforme = 'saldos';
   let revisionTasa = 0;
   let cotizacionPago;
   const importe = n => numero.format(n / 100) + ' ' + estado.libro.moneda;
@@ -66,6 +74,7 @@
     cerrarSesion.hidden = true;
     tituloAcceso.hidden = false;
     vistaActual = 'resumen';
+    vistaInforme = 'saldos';
     status.textContent = '';
   }
 
@@ -92,7 +101,10 @@
     const solicitud = ++revision;
     const datos = await solicitar(base + '/' + id);
     if (solicitud !== revision || catalogo.querySelector('[data-libro]').value !== id) return;
-    if (estado?.libro.id !== id) vistaActual = 'resumen';
+    if (estado?.libro.id !== id) {
+      vistaActual = 'resumen';
+      vistaInforme = 'saldos';
+    }
     estado = datos;
     estado.filtros = filtros || { cliente: '', desde: datos.hoy.slice(0, 4) + '-01-01', hasta: datos.hoy };
     previa = importacionRevision = cotizacionPago = null;
@@ -208,14 +220,21 @@
         ${boton('Guardar movimiento')}
       </form></section>
       <section class="ct-area" id="ct-resumen" data-area="resumen" aria-labelledby="ct-titulo-resumen">
-        <h2 id="ct-titulo-resumen" tabindex="-1">Estado de cuentas</h2>
-        <form data-filtros class="ct-form"><label>Cliente <select name="cliente">${opcion('', 'Todos')}${listaClientes}</select></label>
+        <div class="ct-titulo-seccion">
+          <h2 id="ct-titulo-resumen" tabindex="-1">Estado de cuentas</h2>
+          <span data-corte class="ct-corte"></span>
+        </div>
+        <form data-filtros class="ct-filtros">
+          <label class="ct-filtro-cliente">Cliente <select name="cliente">${opcion('', 'Todos los clientes')}${listaClientes}</select></label>
           <label>Desde <input name="desde" type="date" required value="${filtros.desde}"></label>
           <label>Hasta <input name="hasta" type="date" required value="${filtros.hasta}"></label>
           ${boton('Aplicar filtros')}
-          ${boton('Mes actual', 'type="button" data-periodo="mes"')}
-          ${boton('Año actual', 'type="button" data-periodo="anio"')}
-        </form><div data-informe></div>
+          <div class="ct-periodos" role="group" aria-label="Períodos rápidos">
+            ${boton('Mes actual', 'type="button" data-periodo="mes"')}
+            ${boton('Año actual', 'type="button" data-periodo="anio"')}
+          </div>
+        </form>
+        <div data-informe></div>
       </section>
       </div>`;
     contenido.querySelector('[data-filtros] select').value = filtros.cliente;
@@ -459,12 +478,41 @@
     const indicadores = [['Me deben al corte', porCobrar], ['Debo al corte', porPagar],
       ['Cobrado en el período', cobrado], ['Pagado en el período', pagado],
       ['Flujo de caja del período', cobrado - pagado], [cliente ? 'Comisión atribuida' : 'Comisión generada', comision]];
+    contenido.querySelector('[data-corte]').textContent = 'Corte al ' + fechaCorta.format(new Date(hasta + 'T00:00:00Z'));
+    const totalesPrincipales = indicadores.slice(0, 2).map(([nombre, monto], i) =>
+      `<div class="ct-total ${i === 0 ? 'ct-por-cobrar' : 'ct-por-pagar'}">
+        <dt>${nombre}</dt><dd>${importe(monto)}</dd>
+      </div>`).join('');
+    const totalesPeriodo = indicadores.slice(2).map(([nombre, monto]) =>
+      `<div><dt>${nombre}</dt><dd>${monto === null ? '—' : importe(monto)}</dd></div>`).join('');
     contenido.querySelector('[data-informe]').innerHTML = `
-      <dl class="ct-kpis">${indicadores.map(([nombre, monto]) => `<div><dt>${nombre}</dt><dd>${monto === null ? '—' : importe(monto)}</dd></div>`).join('')}</dl>
-      ${secciones.map(([titulo, columnas, filas, indices], i) =>
-        `<details class="ct-block" ${i < 2 ? 'open' : ''}><summary>${titulo}</summary>${tabla(columnas,
-          filas.map(f => f.map((v, col) => indices.includes(col) && v !== null ? importe(v) : v ?? '—')), indices)}</details>`).join('')}`;
+      <dl class="ct-saldos-principales">${totalesPrincipales}</dl>
+      <dl class="ct-kpis">${totalesPeriodo}</dl>
+      <div class="ct-vistas-informe" role="tablist" aria-label="Detalle del informe">
+        ${vistasInforme.map(([id, etiqueta]) => `<button type="button" role="tab" id="ct-tab-${id}" aria-controls="ct-informe-${id}" data-informe-tab="${id}">${etiqueta}</button>`).join('')}
+      </div>
+      ${vistasInforme.map(([id, , grupos]) => `
+        <div class="ct-vista-informe" id="ct-informe-${id}" role="tabpanel" aria-labelledby="ct-tab-${id}" data-informe-vista="${id}" tabindex="0" hidden>
+          ${grupos.map(i => {
+            const [titulo, columnas, filas, indices] = secciones[i];
+            return `<section class="ct-informe-bloque"><h3>${titulo}</h3>
+              ${tabla(columnas, filas.map(f => f.map((v, col) => indices.includes(col) && v !== null ? importe(v) : v ?? '—')), indices)}
+            </section>`;
+          }).join('')}
+        </div>`).join('')}`;
+    mostrarInforme(vistaInforme);
     destinoExportacion = { indicadores, secciones };
+  }
+
+  function mostrarInforme(id, enfocar = false) {
+    vistaInforme = id;
+    for (const botonTab of contenido.querySelectorAll('[data-informe-tab]')) {
+      const seleccionado = botonTab.dataset.informeTab === id;
+      botonTab.setAttribute('aria-selected', String(seleccionado));
+      botonTab.tabIndex = seleccionado ? 0 : -1;
+      if (seleccionado && enfocar) botonTab.focus();
+    }
+    for (const elemento of contenido.querySelectorAll('[data-informe-vista]')) elemento.hidden = elemento.dataset.informeVista !== id;
   }
 
   function exportar() {
@@ -601,7 +649,23 @@
     }
   });
 
+  panel.addEventListener('keydown', event => {
+    const botonTab = event.target.closest('[data-informe-tab]');
+    if (!botonTab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const posicion = vistasInforme.findIndex(([id]) => id === botonTab.dataset.informeTab);
+    const ultimo = vistasInforme.length - 1;
+    const siguiente = {
+      ArrowLeft: posicion === 0 ? ultimo : posicion - 1,
+      ArrowRight: posicion === ultimo ? 0 : posicion + 1,
+      Home: 0,
+      End: ultimo
+    }[event.key];
+    mostrarInforme(vistasInforme[siguiente][0], true);
+  });
+
   panel.addEventListener('click', event => {
+    if (event.target.matches('[data-informe-tab]')) mostrarInforme(event.target.dataset.informeTab);
     if (event.target.matches('[data-vista]')) mostrarVista(event.target.dataset.vista, true);
     if (event.target.matches('[data-registrar]') && !esperando) {
       mostrarVista('movimientos');

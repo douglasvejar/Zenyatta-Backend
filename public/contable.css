@@ -10,10 +10,6 @@
 #vistaContable :is(th,td) { padding:9px 12px; text-align:left; border-bottom:1px solid var(--ct-border); white-space:nowrap; }
 #vistaContable th { background:#eff4fc; color:#263654; position:sticky; top:0; }
 #vistaContable .ct-num { text-align:right; }
-#vistaContable .ct-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:12px; margin:16px 0; }
-#vistaContable .ct-kpis div { padding:12px 0; border-bottom:2px solid var(--ct-border); }
-#vistaContable .ct-kpis dt, #vistaContable .ct-muted { color:var(--ct-muted); }
-#vistaContable .ct-kpis dd { margin:6px 0 0; font-size:1.35rem; font-weight:750; font-variant-numeric:tabular-nums; }
 #vistaContable .ct-status { min-height:1.4em; margin:9px 0; }
 #vistaContable .ct-error { color:#a41d30; }
 #vistaContable details + details { margin-top:12px; }
@@ -55,7 +51,7 @@
 .ct-grupos-lista details label { display:grid; gap:4px; }
 
 /* Portal de Contable */
-.ct-pagina { background:#edf2f7; }
+.ct-pagina { background:#eff3f8; }
 .ct-pagina *, .ct-pagina *::before, .ct-pagina *::after { box-sizing:border-box; }
 .ct-pagina main { width:min(100% - 48px, 1380px); margin:22px auto 48px; }
 .ct-pagina h1 { margin:0; font-size:2.125rem; line-height:1.15; letter-spacing:-.035em; overflow-wrap:anywhere; }
@@ -69,7 +65,7 @@
 #vistaContable .ct-encabezado-cuenta { margin:22px 0 18px; }
 #vistaContable .ct-encabezado-cuenta p { display:flex; align-items:center; flex-wrap:wrap; gap:9px; margin:8px 0 0; }
 #vistaContable .ct-moneda { padding:2px 8px; border:1px solid #c6d4e7; border-radius:6px; background:#f8faff; color:#293c5c; font-size:.77rem; font-weight:750; }
-#vistaContable .ct-escritorio { display:grid; grid-template-columns:244px minmax(0, 1fr); grid-template-areas:"acciones principal"; gap:18px; align-items:start; }
+#vistaContable .ct-escritorio { display:grid; grid-template-columns:226px minmax(0, 1fr); grid-template-areas:"acciones principal"; gap:22px; align-items:start; }
 #vistaContable .ct-area { grid-area:principal; min-width:0; padding:22px 24px; background:#fff; border:1px solid #d5deeb; border-radius:12px; }
 #vistaContable .ct-area > h2, #vistaContable .ct-configuracion h2 { font-size:1.36rem; margin:0 0 17px; }
 #vistaContable .ct-configuracion { margin-top:20px; padding:24px; background:#fff; border:1px solid #d5deeb; border-radius:12px; }
@@ -79,15 +75,9 @@
 #vistaContable .ct-area .ct-form .btn-chico { min-height:38px; padding:7px 12px; font-size:.88rem; }
 #vistaContable .ct-area [data-periodo] { color:#203d70; background:#f1f5fb; border-color:#c9d6e8; }
 #vistaContable .ct-area [data-periodo]:hover { background:#e3ebfa; }
-#vistaContable .ct-area .ct-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; margin:18px 0; padding:4px 0; border:1px solid #d7e2f0; background:#f6f9fd; border-radius:8px; }
-#vistaContable .ct-area .ct-kpis div { min-width:0; padding:11px 13px; border-bottom:0; border-right:1px solid #d7e2f0; }
-#vistaContable .ct-area .ct-kpis div:nth-child(3n) { border-right:0; }
-#vistaContable .ct-area .ct-kpis div:nth-child(-n+3) { border-bottom:1px solid #d7e2f0; }
-#vistaContable .ct-area .ct-kpis dt { font-size:.8rem; font-weight:650; }
-#vistaContable .ct-area .ct-kpis dd { margin:3px 0 0; color:#172c4d; font-size:1.3rem; overflow-wrap:anywhere; }
 #vistaContable .ct-area .ct-scroll { margin-top:10px; border:1px solid #dce3ee; border-radius:8px; }
 #vistaContable .ct-area .ct-scroll table { font-size:.9rem; }
-#vistaContable .ct-lateral { grid-area:acciones; position:sticky; top:16px; border:1px solid #243b5d; border-radius:12px; padding:12px; background:#11233d; color:#f2f6fd; box-shadow:0 9px 20px #152b4a18; }
+#vistaContable .ct-lateral { grid-area:acciones; position:sticky; top:16px; border:1px solid #243b5d; border-radius:12px; padding:13px; background:#142843; color:#f2f6fd; box-shadow:0 6px 18px #152b4a14; }
 #vistaContable .ct-lateral nav, #vistaContable .ct-acciones { display:grid; gap:5px; }
 #vistaContable .ct-lateral button { width:100%; padding:9px 11px; min-height:40px; background:transparent; color:#eef4ff; border:1px solid transparent; border-radius:7px; text-align:left; font:inherit; font-size:.92rem; font-weight:650; cursor:pointer; transition:background-color 150ms ease; }
 #vistaContable .ct-lateral button:hover { background:#223958; }
@@ -110,11 +100,6 @@
   #vistaContable .ct-acciones { grid-template-columns:repeat(2,minmax(0,1fr)); }
   #vistaContable .ct-acciones h2 { grid-column:1 / -1; }
   #vistaContable .ct-area, #vistaContable .ct-configuracion { padding:15px; }
-  #vistaContable .ct-area .ct-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  #vistaContable .ct-area .ct-kpis div { border:0; }
-  #vistaContable .ct-area .ct-kpis div:nth-child(odd) { border-right:1px solid #d7e2f0; }
-  #vistaContable .ct-area .ct-kpis div:nth-child(-n+4) { border-bottom:1px solid #d7e2f0; }
-  #vistaContable .ct-area .ct-kpis dd { font-size:1.1rem; }
 }
 @media (prefers-reduced-motion:reduce) {
   #vistaContable .ct-lateral button { transition:none; }
@@ -124,3 +109,58 @@
 #vistaContable [data-pago-vinculado] legend { padding:0 5px; color:#304663; font-size:.88rem; font-weight:650; }
 #vistaContable .ct-cotizacion { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:8px 12px; background:#f1f5fb; border:1px solid #c9d6e8; border-radius:8px; color:#263f65; }
 #vistaContable .ct-cotizacion[hidden] { display:none; }
+
+#vistaContable .ct-titulo-seccion { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 16px; margin-bottom:14px; }
+#vistaContable .ct-titulo-seccion h2 { margin:0; font-size:1.43rem; }
+#vistaContable .ct-corte { color:#425675; font-size:.87rem; font-weight:650; white-space:nowrap; }
+#vistaContable .ct-filtros { display:grid; grid-template-columns:minmax(130px,1fr) minmax(134px,150px) minmax(134px,150px) auto auto; gap:9px; align-items:end; padding:11px; background:#f5f8fc; border:1px solid #dce4ef; border-radius:9px; }
+#vistaContable .ct-filtros label { min-width:0; }
+#vistaContable .ct-filtros :is(input,select) { width:100%; min-height:40px; font:inherit; font-size:.87rem; }
+#vistaContable .ct-filtros .btn-chico { white-space:nowrap; padding:8px 10px; font-size:.82rem; min-height:40px; }
+#vistaContable .ct-periodos { display:flex; gap:4px; }
+#vistaContable .ct-area .ct-periodos [data-periodo] { background:#fff; }
+#vistaContable .ct-area .ct-periodos [data-periodo]:hover { background:#e3ebfa; }
+#vistaContable .ct-saldos-principales { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:17px 0 0; }
+#vistaContable .ct-total { min-width:0; padding:14px 16px; border:1px solid; border-radius:9px; }
+#vistaContable .ct-por-cobrar { background:#eaf6f1; border-color:#bcdbce; color:#164b3a; }
+#vistaContable .ct-por-pagar { background:#fff2ef; border-color:#ebccc3; color:#813629; }
+#vistaContable .ct-total dt { font-size:.88rem; font-weight:700; }
+#vistaContable .ct-total dd { margin:2px 0 0; font-size:1.85rem; line-height:1.25; letter-spacing:-.03em; overflow-wrap:anywhere; font-weight:780; font-variant-numeric:tabular-nums; }
+#vistaContable .ct-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; margin:11px 0 21px; border:1px solid #dce4ef; border-radius:9px; }
+#vistaContable .ct-kpis div { min-width:0; padding:10px 13px; }
+#vistaContable .ct-kpis div + div { border-left:1px solid #dce4ef; }
+#vistaContable .ct-kpis dt, #vistaContable .ct-muted { color:#465a77; }
+#vistaContable .ct-kpis dt { font-size:.8rem; font-weight:650; }
+#vistaContable .ct-kpis dd { margin:2px 0 0; color:#1b3253; font-size:1.08rem; font-weight:720; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+#vistaContable .ct-vistas-informe { display:flex; flex-wrap:wrap; gap:4px; padding:0 0 1px; border-bottom:1px solid #d6e0ee; }
+#vistaContable .ct-vistas-informe button { padding:8px 11px; min-height:40px; background:transparent; border:1px solid transparent; border-radius:7px 7px 0 0; color:#425675; cursor:pointer; font:inherit; font-size:.88rem; font-weight:700; }
+#vistaContable .ct-vistas-informe button:hover { background:#eef3fa; }
+#vistaContable .ct-vistas-informe button[aria-selected="true"] { border-color:#c4d4ed; background:#e7effd; color:#203e77; }
+#vistaContable .ct-vista-informe { margin-top:15px; min-width:0; }
+#vistaContable .ct-informe-bloque + .ct-informe-bloque { margin-top:18px; }
+#vistaContable .ct-informe-bloque h3 { margin:0 0 7px; font-size:1rem; }
+#vistaContable .ct-informe-bloque tbody tr:nth-child(even) { background:#f5f8fd; }
+#vistaContable .ct-informe-bloque tbody tr:hover { background:#e9f0fb; }
+#vistaContable .ct-informe-bloque tbody tr:last-child td { border-bottom:0; }
+#vistaContable #ct-informe-saldos th:first-child { left:0; z-index:1; }
+#vistaContable #ct-informe-saldos td:first-child { position:sticky; left:0; background:#fff; font-weight:650; }
+#vistaContable #ct-informe-saldos tr:nth-child(even) td:first-child { background:#f5f8fd; }
+
+@media (max-width:1180px) {
+  #vistaContable .ct-filtros { grid-template-columns:minmax(125px,1fr) repeat(2,minmax(126px,1fr)); }
+  #vistaContable .ct-filtros > .btn-chico { justify-self:start; }
+  #vistaContable .ct-periodos { grid-column:2 / -1; justify-self:end; }
+}
+@media (max-width:540px) {
+  #vistaContable .ct-filtros { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #vistaContable .ct-filtro-cliente { grid-column:1 / -1; }
+  #vistaContable .ct-filtros > .btn-chico { grid-column:1 / -1; justify-self:stretch; }
+  #vistaContable .ct-periodos { grid-column:1 / -1; justify-self:stretch; }
+  #vistaContable .ct-periodos .btn-chico { flex:1 1 auto; padding:6px 7px; }
+  #vistaContable .ct-total { padding:11px 10px; }
+  #vistaContable .ct-total dd { font-size:1.27rem; }
+  #vistaContable .ct-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #vistaContable .ct-kpis div:nth-child(odd) { border-left:0; }
+  #vistaContable .ct-kpis div:nth-child(-n+2) { border-bottom:1px solid #dce4ef; }
+  #vistaContable .ct-vistas-informe button { flex:1 1 calc(50% - 4px); }
+}
