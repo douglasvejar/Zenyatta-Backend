@@ -189,3 +189,35 @@
 }
 
 #vistaContable :is([data-acciones-grupo], [data-acciones-prestamos], [data-origen-contable])[hidden] { display:none; }
+
+#vistaContable .ct-form-prestamo { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:end; }
+#vistaContable .ct-form-prestamo :is(input,select) { width:100%; min-height:40px; font:inherit; }
+#vistaContable .ct-form-prestamo .ct-nota-prestamo { grid-column:span 2; }
+#vistaContable .ct-guardar-prestamo { justify-self:start; }
+#vistaContable .ct-fichas-prestamos { display:grid; grid-template-columns:minmax(190px, 235px) minmax(0,1fr); gap:16px; margin-top:18px; }
+#vistaContable .ct-directorio-prestamos { min-width:0; align-self:start; padding:14px; border:1px solid #d4e0ef; border-radius:10px; background:#f5f8fc; }
+#vistaContable .ct-directorio-prestamos h3 { margin:0 0 12px; font-size:1rem; }
+#vistaContable .ct-directorio-prestamos input { width:100%; min-height:38px; font:inherit; }
+#vistaContable .ct-directorio-prestamos ul { display:grid; gap:5px; max-height:380px; overflow:auto; padding:3px; margin:10px -3px 0; list-style:none; }
+#vistaContable [data-ficha-persona] { display:grid; gap:2px; width:100%; padding:9px; background:#fff; border:1px solid #d6e0ee; border-radius:7px; color:#223853; font:inherit; text-align:left; overflow-wrap:anywhere; cursor:pointer; }
+#vistaContable [data-ficha-persona]:hover { background:#eef3fa; }
+#vistaContable [data-ficha-persona][aria-pressed="true"] { background:#e5eefc; border-color:#a4bbdf; }
+#vistaContable [data-ficha-persona] small { color:#465a77; }
+#vistaContable .ct-ficha-prestamos { min-width:0; padding:15px; border:1px solid #d4e0ef; border-radius:10px; }
+#vistaContable .ct-ficha-prestamos .ct-encabezado-prestamos { margin-top:0; align-items:center; }
+#vistaContable #ct-titulo-ficha-prestamos { min-width:0; overflow-wrap:anywhere; }
+#vistaContable .ct-ficha-prestamos [data-resumen-ficha] .ct-saldos-principales { margin-top:8px; gap:8px; }
+#vistaContable .ct-ficha-prestamos [data-resumen-ficha] .ct-total { padding:9px 11px; }
+#vistaContable .ct-ficha-prestamos [data-resumen-ficha] .ct-total dd { font-size:1.12rem; }
+#vistaContable .ct-filtro-prestamos { width:fit-content; max-width:100%; margin:14px 0 10px; }
+#vistaContable [data-resumen-prestamos]:not(:empty) { margin-bottom:15px; }
+@media (max-width:1080px) {
+  #vistaContable .ct-fichas-prestamos { grid-template-columns:minmax(0,1fr); }
+  #vistaContable .ct-directorio-prestamos ul { max-height:168px; }
+  #vistaContable .ct-form-prestamo { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:540px) {
+  #vistaContable .ct-fichas-prestamos { gap:10px; }
+  #vistaContable .ct-ficha-prestamos, #vistaContable .ct-directorio-prestamos { padding:10px; }
+  #vistaContable .ct-form-prestamo .ct-nota-prestamo { grid-column:1 / -1; }
+}

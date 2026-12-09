@@ -92,3 +92,56 @@ CREATE TABLE IF NOT EXISTS contable_prestamos_abonos (
 );
 ALTER TABLE contable_prestamos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE contable_prestamos_abonos ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS contable_prestamos_personas (
+  libro_id uuid NOT NULL REFERENCES contable_libros(id),
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  nombre text NOT NULL,
+  clave text NOT NULL,
+  PRIMARY KEY (libro_id, id),
+  UNIQUE (libro_id, clave)
+);
+ALTER TABLE contable_prestamos_personas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE contable_prestamos ADD COLUMN IF NOT EXISTS persona_id uuid;
+CREATE INDEX IF NOT EXISTS contable_prestamos_por_persona ON contable_prestamos (libro_id, persona_id);
+CREATE OR REPLACE FUNCTION contable_clave_persona(nombre text) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT AS $$
+  SELECT lower(btrim(regexp_replace(normalize(nombre, NFKC), '[[:space:]]+', ' ', 'g')))
+$$;
+INSERT INTO contable_prestamos_personas (libro_id, nombre, clave)
+SELECT DISTINCT ON (libro_id, contable_clave_persona(persona))
+       libro_id, persona, contable_clave_persona(persona)
+  FROM contable_prestamos WHERE persona_id IS NULL
+ ORDER BY libro_id, contable_clave_persona(persona), creado_en, id
+ON CONFLICT (libro_id, clave) DO NOTHING;
+UPDATE contable_prestamos p SET persona_id = c.id
+  FROM contable_prestamos_personas c
+ WHERE p.persona_id IS NULL AND c.libro_id = p.libro_id AND c.clave = contable_clave_persona(p.persona);
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'contable_prestamos'::regclass AND conname = 'contable_prestamos_persona_fk') THEN
+    ALTER TABLE contable_prestamos ADD CONSTRAINT contable_prestamos_persona_fk
+      FOREIGN KEY (libro_id, persona_id) REFERENCES contable_prestamos_personas(libro_id, id);
+  END IF;
+END;
+$$;
+ALTER TABLE contable_prestamos ADD COLUMN IF NOT EXISTS primer_corte date;
+CREATE OR REPLACE FUNCTION contable_asignar_persona_prestamo() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.persona_id IS NULL THEN
+    INSERT INTO contable_prestamos_personas (libro_id, nombre, clave)
+    VALUES (NEW.libro_id, NEW.persona, contable_clave_persona(NEW.persona))
+    ON CONFLICT (libro_id, clave) DO UPDATE SET nombre = contable_prestamos_personas.nombre
+    RETURNING id INTO NEW.persona_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'contable_prestamos'::regclass AND tgname = 'contable_prestamos_asignar_persona') THEN
+    CREATE TRIGGER contable_prestamos_asignar_persona BEFORE INSERT ON contable_prestamos
+    FOR EACH ROW EXECUTE FUNCTION contable_asignar_persona_prestamo();
+  END IF;
+END;
+$$;

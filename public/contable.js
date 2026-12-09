@@ -39,6 +39,8 @@
   const formatoTasaPrestamo = new Intl.NumberFormat('es-VE', { maximumFractionDigits: 4 });
   let filtroPrestamos = 'todos';
   let registrosPrestamos = null;
+  let personaPrestamoActiva = '';
+  let textoPersonaPrestamo = '';
   let revisionTasa = 0;
   let cotizacionPago;
   const importe = n => numero.format(n / 100) + ' ' + estado.libro.moneda;
@@ -81,6 +83,7 @@
     vistaInforme = 'saldos';
     registrosPrestamos = null;
     filtroPrestamos = 'todos';
+    personaPrestamoActiva = textoPersonaPrestamo = '';
     status.textContent = '';
   }
 
@@ -112,6 +115,7 @@
       vistaInforme = 'saldos';
       registrosPrestamos = null;
       filtroPrestamos = 'todos';
+      personaPrestamoActiva = textoPersonaPrestamo = '';
     }
     estado = datos;
     estado.filtros = filtros || { cliente: '', desde: datos.hoy.slice(0, 4) + '-01-01', hasta: datos.hoy };
@@ -286,16 +290,17 @@
       <div data-resumen-prestamos></div>
       <details class="ct-block" data-alta-prestamo>
         <summary>Registrar un préstamo</summary>
-        <form data-form-prestamo class="ct-form">
+        <form data-form-prestamo class="ct-form ct-form-prestamo">
+          <label>Persona o entidad <select name="personaId" required></select></label>
+          <label data-nombre-prestamo hidden>Nombre de la nueva persona <input name="persona" maxlength="240"></label>
           <label>Operación <select name="direccion"><option value="otorgado">Yo presté</option><option value="recibido">Me prestaron</option></select></label>
-          <label>Persona o entidad <input name="persona" maxlength="240" required></label>
           <label>Monto del préstamo <input name="monto" inputmode="decimal" placeholder="0,00" required></label>
           <label>Moneda <select name="moneda"><option>USD</option><option>BS</option></select></label>
           <label>Interés por período (%) <input name="tasa" inputmode="decimal" placeholder="Ej. 5" required></label>
           <label>Frecuencia <select name="periodo">${Object.entries(frecuenciasPrestamos).map(([id, texto]) => opcion(id, texto)).join('')}</select></label>
-          <label>Fecha del préstamo <input type="date" name="fecha" value="${estado.hoy}" max="${estado.hoy}" required></label>
-          <label>Nota <input name="nota" maxlength="240"></label>
-          ${boton('Guardar préstamo')}
+          <label data-corte-prestamo hidden>Fecha del primer corte mensual <input type="date" name="fechaCorte" min="${estado.hoy}"></label>
+          <label class="ct-nota-prestamo">Nota <input name="nota" maxlength="240"></label>
+          <div class="ct-guardar-prestamo">${boton('Guardar préstamo')}</div>
         </form>
         <p class="ct-muted">El interés de referencia se calcula sobre el capital pendiente. Registra los pagos de interés por separado de los abonos a capital.</p>
       </details>
@@ -314,31 +319,113 @@
     pintarPrestamos(idAbierto);
   }
 
+  function fichasPrestamos() {
+    const personas = new Map();
+    for (const p of registrosPrestamos) {
+      if (!personas.has(p.personaId)) personas.set(p.personaId, { id: p.personaId, nombre: p.persona, prestamos: [] });
+      personas.get(p.personaId).prestamos.push(p);
+    }
+    return [...personas.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
+
+  function ajustarFormularioPrestamo() {
+    const form = contenido.querySelector('[data-form-prestamo]');
+    const nueva = form.elements.personaId.value === 'nueva';
+    const mensual = form.elements.periodo.value === 'mensual';
+    for (const [nombre, etiqueta, activo] of [['persona', 'nombre', nueva], ['fechaCorte', 'corte', mensual]]) {
+      form.querySelector('[data-' + etiqueta + '-prestamo]').hidden = !activo;
+      form.elements[nombre].disabled = !activo;
+      form.elements[nombre].required = activo;
+    }
+  }
+
+  function abrirFormularioPrestamo(personaId) {
+    const alta = contenido.querySelector('[data-alta-prestamo]');
+    const form = alta.querySelector('form');
+    if (personaId) form.elements.personaId.value = personaId;
+    ajustarFormularioPrestamo();
+    alta.open = true;
+    (personaId ? form.elements.monto : form.elements.personaId).focus();
+  }
+
+  function pintarResumenPrestamos(destino, prestamos) {
+    const acumulados = new Map();
+    for (const p of prestamos) {
+      if (!acumulados.has(p.moneda)) acumulados.set(p.moneda, { otorgado: 0, recibido: 0 });
+      acumulados.get(p.moneda)[p.direccion] += p.saldo;
+    }
+    destino.innerHTML = [...acumulados.entries()].sort().map(([moneda, valores]) => `
+      <dl class="ct-saldos-principales">
+        <div class="ct-total ct-por-cobrar"><dt>Capital por cobrar</dt><dd>${monedaPrestamo(valores.otorgado, moneda)}</dd></div>
+        <div class="ct-total ct-por-pagar"><dt>Capital por pagar</dt><dd>${monedaPrestamo(valores.recibido, moneda)}</dd></div>
+      </dl>`).join('');
+  }
+
+  function filtrarDirectorioPrestamos() {
+    const texto = textoPersonaPrestamo.normalize('NFKC').trim().toLocaleLowerCase('es');
+    let visibles = 0;
+    for (const entrada of contenido.querySelectorAll('[data-persona-lista]')) {
+      entrada.hidden = !entrada.querySelector('strong').textContent.normalize('NFKC').toLocaleLowerCase('es').includes(texto);
+      if (!entrada.hidden) visibles++;
+    }
+    contenido.querySelector('[data-sin-personas]').hidden = Boolean(visibles);
+  }
+
   function pintarPrestamos(idAbierto) {
     const resumen = contenido.querySelector('[data-resumen-prestamos]');
     if (!resumen || !registrosPrestamos) return;
-    const total = (moneda, direccion) => registrosPrestamos
-      .filter(p => p.moneda === moneda && p.direccion === direccion).reduce((s, p) => s + p.saldo, 0);
-    const monedas = [...new Set(registrosPrestamos.map(p => p.moneda))].sort();
-    resumen.innerHTML = monedas.map(moneda => `<dl class="ct-saldos-principales">
-      <div class="ct-total ct-por-cobrar"><dt>Capital por cobrar</dt><dd>${monedaPrestamo(total(moneda, 'otorgado'), moneda)}</dd></div>
-      <div class="ct-total ct-por-pagar"><dt>Capital por pagar</dt><dd>${monedaPrestamo(total(moneda, 'recibido'), moneda)}</dd></div>
-    </dl>`).join('');
-    if (!registrosPrestamos.length) {
-      contenido.querySelector('[data-alta-prestamo]').open = true;
-    }
-    const visibles = registrosPrestamos.filter(p => filtroPrestamos === 'todos' || p.direccion === filtroPrestamos);
+    pintarResumenPrestamos(resumen, registrosPrestamos);
+    const personas = fichasPrestamos();
+    const alta = contenido.querySelector('[data-alta-prestamo]');
+    const personaForm = alta.querySelector('[name=personaId]');
+    const anterior = personaForm.value;
+    personaForm.innerHTML = opcion('', 'Selecciona una persona') +
+      personas.map(p => opcion(p.id, p.nombre)).join('') + opcion('nueva', 'Agregar una persona nueva');
+    personaForm.value = !personas.length ? 'nueva' : anterior === 'nueva' || personas.some(p => p.id === anterior) ? anterior : '';
+    ajustarFormularioPrestamo();
+
     const lista = contenido.querySelector('[data-lista-prestamos]');
+    if (!personas.length) {
+      alta.open = true;
+      lista.innerHTML = '<p class="ct-muted">Registra el primer préstamo para abrir una ficha.</p>';
+      return;
+    }
+    const abierto = registrosPrestamos.find(p => p.id === idAbierto);
+    if (abierto) personaPrestamoActiva = abierto.personaId;
+    const activa = personas.find(p => p.id === personaPrestamoActiva) || personas[0];
+    personaPrestamoActiva = activa.id;
+    const visibles = activa.prestamos.filter(p => filtroPrestamos === 'todos' || p.direccion === filtroPrestamos);
     lista.innerHTML = `
-      <div class="ct-titulo-seccion ct-encabezado-prestamos">
-        <h3>Historial de préstamos</h3>
-        <label>Mostrar <select data-filtro-prestamos>
-          ${opcion('todos','Todos')}${opcion('otorgado','Otorgados')}${opcion('recibido','Recibidos')}
-        </select></label>
-      </div>
-      ${visibles.length ? visibles.map(p => tarjetaPrestamo(p, idAbierto)).join('') :
-        '<p class="ct-muted">No hay préstamos para esta selección.</p>'}`;
+      <div class="ct-fichas-prestamos">
+        <section class="ct-directorio-prestamos" aria-labelledby="ct-titulo-personas">
+          <h3 id="ct-titulo-personas">Personas y entidades</h3>
+          <label>Buscar <input type="search" data-buscar-persona value="${esc(textoPersonaPrestamo)}" placeholder="Nombre"></label>
+          <ul>
+            ${personas.map(persona => `<li data-persona-lista>
+              <button type="button" data-ficha-persona="${persona.id}" aria-pressed="${persona.id === personaPrestamoActiva}">
+                <strong>${esc(persona.nombre)}</strong>
+                <small>${persona.prestamos.length} ${persona.prestamos.length === 1 ? 'préstamo' : 'préstamos'}</small>
+              </button>
+            </li>`).join('')}
+          </ul>
+          <p class="ct-muted" data-sin-personas hidden>No hay coincidencias.</p>
+        </section>
+        <section class="ct-ficha-prestamos" aria-labelledby="ct-titulo-ficha-prestamos">
+          <div class="ct-titulo-seccion ct-encabezado-prestamos">
+            <h3 id="ct-titulo-ficha-prestamos">${esc(activa.nombre)}</h3>
+            ${boton('Agregar préstamo', 'type="button" data-prestamo-en-ficha')}
+          </div>
+          <div data-resumen-ficha></div>
+          <label class="ct-filtro-prestamos">Mostrar <select data-filtro-prestamos>
+            ${opcion('todos','Todos los préstamos')}${opcion('otorgado','Otorgados')}${opcion('recibido','Recibidos')}
+          </select></label>
+          ${visibles.length ? visibles.map(p => tarjetaPrestamo(p, idAbierto)).join('') :
+            '<p class="ct-muted">No hay préstamos de este tipo para la persona seleccionada.</p>'}
+        </section>
+      </div>`;
+    pintarResumenPrestamos(lista.querySelector('[data-resumen-ficha]'), activa.prestamos);
     lista.querySelector('[data-filtro-prestamos]').value = filtroPrestamos;
+    filtrarDirectorioPrestamos();
   }
 
   function tarjetaPrestamo(p, idAbierto) {
@@ -348,7 +435,7 @@
     const etiquetas = p.direccion === 'otorgado' ? ['Capital por cobrar', 'Interés cobrado'] : ['Capital por pagar', 'Interés pagado'];
     return `<details class="ct-prestamo" data-prestamo-id="${p.id}" ${p.id === idAbierto ? 'open' : ''}>
       <summary>
-        <span class="ct-prestamo-persona">${esc(p.persona)} <small>${nombrePrestamo(p.direccion)} · ${frecuenciasPrestamos[p.periodo]}</small></span>
+        <span>${nombrePrestamo(p.direccion)} · ${fechaCorta.format(new Date(p.fecha + 'T00:00:00Z'))}<small>${frecuenciasPrestamos[p.periodo]} · ${formatoTasaPrestamo.format(p.tasa)} % por período${p.nota ? ' · ' + esc(p.nota) : ''}</small></span>
         <span>${fmt(p.saldo)} <small>${p.saldo ? etiquetas[0] : 'Capital liquidado'}</small></span>
       </summary>
       <dl class="ct-prestamo-cifras">
@@ -357,7 +444,7 @@
         <div><dt>${etiquetas[1]}</dt><dd>${fmt(intereses)}</dd></div>
         <div><dt>Próxima fecha del calendario</dt><dd>${p.proximaFecha ? fechaCorta.format(new Date(p.proximaFecha + 'T00:00:00Z')) : '—'}</dd></div>
       </dl>
-      <p class="ct-muted">Registrado el ${fechaCorta.format(new Date(p.fecha + 'T00:00:00Z'))}${p.nota ? ' · ' + esc(p.nota) : ''}</p>
+      <p class="ct-muted">Registrado el ${fechaCorta.format(new Date(p.fecha + 'T00:00:00Z'))}${p.primerCorte ? ' · Primer corte ' + fechaCorta.format(new Date(p.primerCorte + 'T00:00:00Z')) : ''}${p.nota ? ' · ' + esc(p.nota) : ''}</p>
       <details class="ct-block"><summary>${p.direccion === 'otorgado' ? 'Registrar cobro' : 'Registrar pago'}</summary>
         <form data-abono-prestamo class="ct-form">
           <label>Fecha <input name="fecha" type="date" min="${p.fecha}" max="${estado.hoy}" value="${estado.hoy}" required></label>
@@ -679,12 +766,17 @@
     } else if (f.matches('[data-form-prestamo], [data-abono-prestamo]')) {
       operar(async () => {
         const prestamoId = f.closest('[data-prestamo-id]')?.dataset.prestamoId;
+        if (datos.personaId === 'nueva') delete datos.personaId;
         const ruta = '/' + estado.libro.id + '/prestamos' + (prestamoId ? '/' + prestamoId + '/abonos' : '');
         const clave = JSON.stringify([ruta, datos]);
         if (intentoPrestamo?.clave !== clave) intentoPrestamo = { clave, id: crypto.randomUUID() };
         const respuesta = await post(ruta, { ...datos, id: intentoPrestamo.id });
+        if (!prestamoId) {
+          filtroPrestamos = 'todos';
+          textoPersonaPrestamo = '';
+          f.reset();
+        }
         await cargarPrestamos(prestamoId || respuesta.id);
-        f.reset();
         if (!prestamoId) contenido.querySelector('[data-alta-prestamo]').open = false;
         intentoPrestamo = null;
       }, f.matches('[data-form-prestamo]') ? 'Préstamo registrado.' : 'Movimiento de préstamo registrado.');
@@ -754,6 +846,10 @@
   });
 
   panel.addEventListener('input', event => {
+    if (event.target.matches('[data-buscar-persona]')) {
+      textoPersonaPrestamo = event.target.value;
+      filtrarDirectorioPrestamos();
+    }
     if (event.target.matches('[data-mov] [name=monto]')) mostrarTasa(event.target.form);
     if (event.target.closest('[data-importar]') && importacionRevision) {
       previa = importacionRevision = null;
@@ -761,6 +857,7 @@
     }
   });
   panel.addEventListener('change', event => {
+    if (event.target.matches('[data-form-prestamo] [name=personaId], [data-form-prestamo] [name=periodo]')) ajustarFormularioPrestamo();
     if (event.target.matches('[data-filtro-prestamos]')) {
       filtroPrestamos = event.target.value;
       pintarPrestamos();
@@ -815,10 +912,14 @@
   panel.addEventListener('click', event => {
     if (event.target.matches('[data-informe-tab]')) mostrarInforme(event.target.dataset.informeTab);
     if (event.target.matches('[data-vista]')) mostrarVista(event.target.dataset.vista, true);
-    if (event.target.matches('[data-nuevo-prestamo]')) {
-      const alta = contenido.querySelector('[data-alta-prestamo]');
-      alta.open = true;
-      alta.querySelector('[name=persona]').focus();
+    if (event.target.matches('[data-nuevo-prestamo]')) abrirFormularioPrestamo();
+    if (event.target.matches('[data-prestamo-en-ficha]')) abrirFormularioPrestamo(personaPrestamoActiva);
+    const fichaSeleccionada = event.target.closest('[data-ficha-persona]');
+    if (fichaSeleccionada) {
+      personaPrestamoActiva = fichaSeleccionada.dataset.fichaPersona;
+      filtroPrestamos = 'todos';
+      pintarPrestamos();
+      contenido.querySelector('[data-ficha-persona][aria-pressed="true"]')?.focus();
     }
     if (event.target.matches('[data-registrar]') && !esperando) {
       mostrarVista('movimientos');

@@ -379,8 +379,11 @@ router.get('/:id/prestamos', ruta(async (req, res) => {
 
 router.post('/:id/prestamos', ruta(async (req, res) => {
   comprobarAccesoPrestamos(req);
-  await libroAutorizado(db, req);
-  res.status(201).json({ id: await crearPrestamo(db, req.params.id, req.body) });
+  const id = await db.transaccion(async tx => {
+    await libroAutorizado(tx, req, true);
+    return crearPrestamo(tx, req.params.id, req.body);
+  });
+  res.status(201).json({ id });
 }));
 
 router.post('/:id/prestamos/:prestamoId/abonos', ruta(async (req, res) => {
