@@ -86,3 +86,42 @@ html[data-oficinas-tema="oscuro-lima"] .cuadre-cab.mal { color: var(--warning); 
   .contenedor, .jug-layout { grid-template-columns: minmax(0, 1fr); }
   .tabs { min-width: 0; }
 }
+
+.tabs {
+  border: 1px solid #354c40;
+  background: radial-gradient(ellipse at top left, #263e34, transparent 52%), var(--of-nav);
+  scrollbar-width: thin;
+  scrollbar-color: #658474 transparent;
+}
+.of-nav-grupo { letter-spacing: .055em; }
+.tabs .tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 43px;
+  border: 1px solid transparent;
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease;
+}
+.of-nav-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 7px;
+  background: #243a33;
+  color: #bcdbca;
+  transition: transform .18s ease, color .18s ease, background-color .18s ease;
+}
+.of-nav-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.tabs .tab.activa { border-color: #5c7654; background: #314539; color: #e1fba9; }
+.tabs .tab.activa .of-nav-icon { background: #d5fa7e; color: #203221; }
+.tabs .tab:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  .tabs .tab:hover { border-color: #58715f; color: #f3ffe2; }
+  .tabs .tab:hover .of-nav-icon { transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs .tab, .of-nav-icon { transition: none; }
+  .tabs .tab:hover .of-nav-icon { transform: none; }
+}

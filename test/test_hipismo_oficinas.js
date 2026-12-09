@@ -444,7 +444,7 @@ function check(cond, msg) { if (cond) { pasaron++; console.log('OK:', msg); } el
   const htmlMock = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'hipismo-mockup.html'), 'utf8');
   const idsMock = ['selHipodromo', 'vpHipodromo', 'selHipodromoRemate', 'selHipodromoRemateManual', 'selHipodromoAdelantadas', 'selHipodromoTerciosAdelantadas', 'selHipodromoWinners', 'selHipodromoRevisar', 'selCmeHipodromo'];
   check(/<script src="buscador-lista\.js"><\/script>/.test(html) && /<script src="buscador-lista\.js"><\/script>/.test(htmlMock) && /<select id="jHipodromo" data-buscar/.test(html) && /<select id="rHipodromo" data-buscar/.test(html) && idsMock.every(i => new RegExp('<select id="' + i + '" data-buscar').test(htmlMock)), '9i) las listas de hipódromos de Oficinas y de Hipismo/Grupos usan el buscador');
-  check(/👤 Crear Cliente u Oficina<\/button>/.test(html) && /<h2 id="cTitulo">Crear cliente u oficina<\/h2>/.test(html), '9j) la pestaña y el título se llaman "Crear cliente u oficina"');
+  check(/<span>Crear Cliente u Oficina<\/span><\/button>/.test(html) && /<h2 id="cTitulo">Crear cliente u oficina<\/h2>/.test(html), '9j) la pestaña y el título se llaman "Crear cliente u oficina"');
   check(/function asegurarFilaLibre/.test(html) && /function ultimaFilaCompleta/.test(html) && /alEscribirFila\(t\);\n  asegurarFilaLibre\(\);/.test(html), '10a) al completar la última fila (jugador y monto) se crea sola una fila nueva, de a una');
   const portal = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'hipismo-cliente-portal.html'), 'utf8');
   check(/\.informe \.inf-logo-fondo \{[^}]*z-index: 2;/.test(html) && /LOGO_LUDOX_MARCA/.test(html), '11a) la marca de agua de los informes va ENCIMA del contenido (tenue) y usa el logo de Ludox si el grupo no tiene uno');
@@ -527,7 +527,7 @@ function check(cond, msg) { if (cond) { pasaron++; console.log('OK:', msg); } el
   // 16) Banderas en Windows (10-11-2026): Windows no trae banderas de países en su fuente de emojis y muestra "US" / "VE".
   const banderasJs = leer('public/banderas.js');
   const paginasBandera = ['cliente', 'grupo-cliente', 'grupo', 'hipismo-cliente-portal', 'hipismo-mockup', 'hipismo-mockup-1', 'hipismo-oficinas', 'superadmin'];
-  check(paginasBandera.every(p => /<script src="banderas\.js"><\/script>\s*<\/head>/.test(leer('public/' + p + '.html'))), '16a) todas las pantallas que muestran banderas cargan banderas.js');
+  check(paginasBandera.every(p => /<script src="banderas\.js"><\/script>[\s\S]*?<\/head>/.test(leer('public/' + p + '.html'))), '16a) todas las pantallas que muestran banderas cargan banderas.js');
   check(require('fs').existsSync(path.join(__dirname, '..', 'public', 'fonts', 'TwemojiCountryFlags.woff2')) && require('fs').statSync(path.join(__dirname, '..', 'public', 'fonts', 'TwemojiCountryFlags.woff2')).size > 10000, '16b) la fuente de banderas está en public/fonts');
   check(/if \(!emojiOk \|\| banderaOk\) return;/.test(banderasJs) && /unicode-range:/.test(banderasJs) && /"Inter"/.test(banderasJs) && /"Outfit"/.test(banderasJs) && /\.bl-panel/.test(banderasJs) && /catch \(e\)/.test(banderasJs), '16c) banderas.js solo actúa si el navegador NO dibuja banderas (Mac/móvil no descargan nada), cubre Inter/Outfit/buscador y no rompe la página si falla');
   { let compilaB = true; try { new (require('vm').Script)(banderasJs); } catch (e) { compilaB = false; } check(compilaB, '16d) banderas.js compila'); }
@@ -585,10 +585,10 @@ function check(cond, msg) { if (cond) { pasaron++; console.log('OK:', msg); } el
     check(/setInterval\(\(\) => \{ if \(!document\.hidden\) actualizarBadge\(\); \}, 25000\)/.test(chatJs) && /setInterval\(\(\) => \{ if \(!document\.hidden\) cargar\(\); \}, 8000\)/.test(chatJs) && /pedirAdjunto\(m\.id\)/.test(chatJs), '18f) ahorra consultas: conteo cada 25 s solo con la pestaña a la vista, lista cada 8 s solo con el chat abierto, adjuntos al verlos');
     check(/Soporte — Súper-admin/.test(chatJs) && /Enter/.test(chatJs) && /MediaRecorder/.test(chatJs) && /remove\(\)/.test(chatJs), '18g) trae título de Súper-admin, Enter para enviar, notas de voz y se oculta si el usuario no tiene permiso de mensajes');
     let compilaC = true; try { new (require('vm').Script)(chatJs); } catch (e) { compilaC = false; } check(compilaC, '18h) oficinas-chat.js compila'); }
-  // 18i) Barra superior de Oficinas (12-11-2026): logo de Ludox girando a la izquierda (edificio quieto) + buscador general a la derecha.
+  // 18i) La cabecera usa el logo nuevo con una URL distinta a la del icono anterior.
   { const bus = leer('public/oficinas-buscador.js');
-    check(/<span class="logo-giro"><img src="img\/logo-ludox-icono\.png"[^>]*><\/span>\s*<span class="logo-emoji">🏢<\/span>/.test(html) && /@keyframes logoGiroTopbar/.test(html) && /prefers-reduced-motion[^}]*logo-giro/.test(html),
-      '18i) el logo de Ludox gira en la esquina superior izquierda y el edificio 🏢 queda quieto a su lado (respeta "reducir movimiento")');
+    check(/<img class="marca-logo" src="img\/logo-ludox\.png\?v=robot-verde"/.test(html),
+      '18i) Oficinas usa el logo verde con el robot en la cabecera');
     check(/<script src="oficinas-buscador\.js"><\/script>/.test(html) && html.indexOf('oficinas-buscador.js') < html.indexOf('</head>'), '18j) hipismo-oficinas.html carga oficinas-buscador.js en el head');
     check(/Buscar módulo, pantalla o cliente/.test(bus) && /barra-der/.test(bus) && /'Pantallas'/.test(bus) && /nombre: 'Módulos'/.test(bus) && /nombre: 'Clientes'/.test(bus) && /verDetalleDe\(c\.nombre\)/.test(bus) && /irATab\(b\.dataset\.tab\)/.test(bus),
       '18k) el buscador está arriba a la derecha y encuentra pantallas del menú, módulos y clientes (abre su Detallado)');
