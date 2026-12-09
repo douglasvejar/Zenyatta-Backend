@@ -256,3 +256,18 @@
   #vistaContable .ct-monto-prestamo dd { font-size:1rem; }
   #vistaContable .ct-prestamo-saldo { font-size:.92rem; }
 }
+
+#vistaContable .ct-lateral { background:#11243d; border-color:#2d4567; }
+#vistaContable .ct-lateral nav { gap:4px; }
+#vistaContable .ct-lateral button { display:flex; align-items:center; gap:8px; padding:7px 8px; min-height:42px; }
+#vistaContable .ct-lateral button[aria-pressed="true"] { background:#294c79; border-color:#6285b0; }
+#vistaContable .ct-icono-menu { display:grid; flex:0 0 26px; height:26px; place-items:center; border-radius:6px; color:#b3c8e6; }
+#vistaContable .ct-icono-menu svg { width:17px; height:17px; }
+#vistaContable .ct-lateral button[aria-pressed="true"] .ct-icono-menu { background:#3c6192; color:#f3f8ff; }
+#vistaContable .ct-acciones button { background:#182f4c; color:#eaf2ff; }
+#vistaContable .ct-acciones button:hover { background:#254362; }
+@media (max-width:760px) {
+  #vistaContable .ct-lateral button { gap:5px; padding:6px; text-align:left; font-size:.86rem; overflow-wrap:anywhere; }
+  #vistaContable .ct-icono-menu { flex-basis:22px; height:22px; }
+  #vistaContable .ct-icono-menu svg { width:15px; height:15px; }
+}

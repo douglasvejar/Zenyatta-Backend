@@ -23,6 +23,22 @@
   const esc = valor => String(valor ?? '').replace(/[&<>"']/g, letra => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[letra]);
   const opcion = (valor, nombre) => `<option value="${esc(valor)}">${esc(nombre)}</option>`;
   const boton = (texto, attrs = '') => `<button class="btn-chico" ${attrs}>${texto}</button>`;
+  const iconosMenu = {
+    resumen: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 15v2m5-6v6m5-10v10"/>',
+    cierres: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 4-4"/>',
+    movimientos: '<path d="M3 8h15m-4-4 4 4-4 4m7 4H6m4-4-4 4 4 4"/>',
+    prestamos: '<path d="M5 3h10l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM15 3v5h4M9 12h6m-6 4h6"/>',
+    cobro: '<path d="M12 4v11m-4-4 4 4 4-4M4 16v4h16v-4"/>',
+    pago: '<path d="M12 15V4m-4 4 4-4 4 4M4 16v4h16v-4"/>',
+    importar: '<path d="M7 3h8l4 4v5M15 3v5h4M5 4v16h6m5-1v-6m-3 3 3-3 3 3"/>',
+    excel: '<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/><path d="M9 20h6"/>',
+    nuevo: '<path d="M12 5v14M5 12h14"/>'
+  };
+  const botonMenu = (icono, texto, atributos) => `<button type="button" ${atributos}>
+    <span class="ct-icono-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${iconosMenu[icono]}</svg></span>
+    <span>${texto}</span>
+  </button>`;
   const formData = form => Object.fromEntries(new FormData(form));
   const post = (ruta, datos) => solicitar(base + ruta, { method: 'POST', body: JSON.stringify(datos) });
   const numero = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -159,19 +175,19 @@
       <div class="ct-escritorio">
       <aside class="ct-lateral" aria-label="Menú administrativo">
         <nav aria-label="Secciones de Contable">
-          <button type="button" data-vista="resumen" aria-controls="ct-resumen">Estado de cuentas</button>
-          <button type="button" data-vista="cierres" aria-controls="ct-cierres">Cierres semanales</button>
-          <button type="button" data-vista="movimientos" aria-controls="ct-movimientos">Cobros y pagos</button>
-          ${cuentaPropia ? '<button type="button" data-vista="prestamos" aria-controls="ct-prestamos">Préstamos</button>' : ''}
+          ${botonMenu('resumen', 'Estado de cuentas', 'data-vista="resumen" aria-controls="ct-resumen"')}
+          ${botonMenu('cierres', 'Cierres semanales', 'data-vista="cierres" aria-controls="ct-cierres"')}
+          ${botonMenu('movimientos', 'Cobros y pagos', 'data-vista="movimientos" aria-controls="ct-movimientos"')}
+          ${cuentaPropia ? botonMenu('prestamos', 'Préstamos', 'data-vista="prestamos" aria-controls="ct-prestamos"') : ''}
         </nav>
         <div class="ct-acciones" data-acciones-grupo>
           <h2>Acciones rápidas</h2>
-          <button type="button" data-registrar="cobro">Registrar cobro</button>
-          <button type="button" data-registrar="pago">Registrar pago</button>
-          <button type="button" data-importar-atajo>Importar semana</button>
-          <button type="button" data-excel>Descargar Excel</button>
+          ${botonMenu('cobro', 'Registrar cobro', 'data-registrar="cobro"')}
+          ${botonMenu('pago', 'Registrar pago', 'data-registrar="pago"')}
+          ${botonMenu('importar', 'Importar semana', 'data-importar-atajo')}
+          ${botonMenu('excel', 'Descargar Excel', 'data-excel')}
         </div>
-        ${cuentaPropia ? '<div class="ct-acciones" data-acciones-prestamos hidden><button type="button" data-nuevo-prestamo>Nuevo préstamo</button></div>' : ''}
+        ${cuentaPropia ? `<div class="ct-acciones" data-acciones-prestamos hidden>${botonMenu('nuevo', 'Nuevo préstamo', 'data-nuevo-prestamo')}</div>` : ''}
       </aside>
       <section class="ct-area" id="ct-cierres" data-area="cierres" aria-labelledby="ct-titulo-cierres" hidden>
       <h2 id="ct-titulo-cierres" tabindex="-1">Cierres semanales</h2>
@@ -940,47 +956,48 @@
   });
 
   panel.addEventListener('click', event => {
-    if (event.target.matches('[data-informe-tab]')) mostrarInforme(event.target.dataset.informeTab);
-    if (event.target.matches('[data-vista]')) mostrarVista(event.target.dataset.vista, true);
-    if (event.target.matches('[data-nuevo-prestamo]')) abrirFormularioPrestamo();
-    if (event.target.matches('[data-prestamo-en-ficha]')) abrirFormularioPrestamo(personaPrestamoActiva);
-    const fichaSeleccionada = event.target.closest('[data-ficha-persona]');
+    const objetivo = event.target.closest('.ct-lateral button') || event.target;
+    if (objetivo.matches('[data-informe-tab]')) mostrarInforme(objetivo.dataset.informeTab);
+    if (objetivo.matches('[data-vista]')) mostrarVista(objetivo.dataset.vista, true);
+    if (objetivo.matches('[data-nuevo-prestamo]')) abrirFormularioPrestamo();
+    if (objetivo.matches('[data-prestamo-en-ficha]')) abrirFormularioPrestamo(personaPrestamoActiva);
+    const fichaSeleccionada = objetivo.closest('[data-ficha-persona]');
     if (fichaSeleccionada) {
       personaPrestamoActiva = fichaSeleccionada.dataset.fichaPersona;
       filtroPrestamos = 'todos';
       pintarPrestamos();
       contenido.querySelector('[data-ficha-persona][aria-pressed="true"]')?.focus();
     }
-    if (event.target.matches('[data-registrar]') && !esperando) {
+    if (objetivo.matches('[data-registrar]') && !esperando) {
       mostrarVista('movimientos');
       const form = contenido.querySelector('[data-mov]');
-      form.elements.tipo.value = event.target.dataset.registrar;
+      form.elements.tipo.value = objetivo.dataset.registrar;
       ajustarMovimiento();
       refrescarTasa(form);
       form.elements.cuenta.focus();
     }
-    if (event.target.matches('[data-importar-atajo]')) {
+    if (objetivo.matches('[data-importar-atajo]')) {
       mostrarVista('cierres');
       const opciones = contenido.querySelector('[data-importar]').closest('details');
       opciones.open = true;
       opciones.querySelector('summary').focus();
     }
-    if (event.target.matches('[data-recargar-tasa]')) refrescarTasa(event.target.closest('form'), true);
-    if (event.target.matches('[data-plantilla]')) operar(descargarPlantilla);
-    if (event.target.matches('[data-salir]') && !esperando) mostrarAcceso();
-    if (event.target.matches('[data-confirmar]') && previa) {
+    if (objetivo.matches('[data-recargar-tasa]')) refrescarTasa(objetivo.closest('form'), true);
+    if (objetivo.matches('[data-plantilla]')) operar(descargarPlantilla);
+    if (objetivo.matches('[data-salir]') && !esperando) mostrarAcceso();
+    if (objetivo.matches('[data-confirmar]') && previa) {
       operar(async () => {
         await post('/' + estado.libro.id + '/cierres', { fecha: fechaRevision, importacion: importacionRevision, huella: previa.huella, version: previa.anterior?.version || 0 });
         await abrirLibro(estado.libro.id, estado.filtros);
       }, 'Cierre registrado.');
     }
-    if (event.target.matches('[data-periodo]')) {
+    if (objetivo.matches('[data-periodo]')) {
       const f = contenido.querySelector('[data-filtros]');
-      f.elements.desde.value = event.target.dataset.periodo === 'mes' ? estado.hoy.slice(0, 7) + '-01' : estado.hoy.slice(0, 4) + '-01-01';
+      f.elements.desde.value = objetivo.dataset.periodo === 'mes' ? estado.hoy.slice(0, 7) + '-01' : estado.hoy.slice(0, 4) + '-01-01';
       f.elements.hasta.value = estado.hoy;
       f.requestSubmit();
     }
-    if (event.target.matches('[data-excel]')) operar(exportar);
+    if (objetivo.matches('[data-excel]')) operar(exportar);
   });
   setInterval(() => {
     if (document.visibilityState === 'visible' && !esperando) refrescarTasa(contenido.querySelector('[data-mov]'), true);
