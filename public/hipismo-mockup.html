@@ -1690,7 +1690,7 @@
   /* Logo real de Ludox girando junto al título (reemplaza la "L") */
   .marca .logo-emoji { font-size: 0; width: 42px; height: 42px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; background: none; box-shadow: none; border-radius: 0; perspective: 420px; }
   .marca .logo-emoji img { width: 100%; height: 100%; object-fit: contain; display: block; transform-style: preserve-3d; animation: logoGiroTopbar 6s linear infinite; filter: drop-shadow(0 4px 8px rgba(37,99,235,0.35)); will-change: transform; }
-  html:is([data-tema="noche"], [data-tema="club"], [data-tema="oscuro-lima"]) :is(.marca .logo-emoji img, .bot-mascota) {
+  html:is([data-tema="noche"], [data-tema="club"], [data-tema="oscuro-lima"]) .marca .logo-emoji img {
     content: url("img/logo-ludox.png?v=robot-verde");
   }
   @keyframes logoGiroTopbar { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
@@ -2407,21 +2407,40 @@
   .bot-panel { display: grid; grid-template-columns: minmax(0, 1fr) clamp(160px, 25%, 290px); align-items: center; gap: 18px; }
   .bot-panel-datos { min-width: 0; }
   .bot-panel h2 { margin: 0; }
-  .bot-mascota {
-    display: block; width: 100%; max-height: 300px; object-fit: contain;
-    animation: bot-saludo 3.2s ease-in-out 1;
-    transform-origin: center 80%;
+  .bot-mascota { position: relative; width: 100%; max-height: 300px; aspect-ratio: 1; }
+  .bot-mascota > img, .bot-mascota > svg { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .bot-mascota > svg { display: none; }
+  .bot-logo-oscuro { display: none; }
+  html:is([data-tema="noche"], [data-tema="club"], [data-tema="oscuro-lima"]) .bot-logo-claro { display: none; }
+  html:is([data-tema="noche"], [data-tema="club"], [data-tema="oscuro-lima"]) .bot-logo-oscuro { display: inline; }
+  html:is([data-tema="noche"], [data-tema="club"], [data-tema="oscuro-lima"]) .bot-mascota > img {
+    content: url("img/logo-ludox.png?v=robot-verde");
   }
-  @keyframes bot-saludo {
-    0%, 100% { transform: translateY(0) rotate(0); }
-    30%, 70% { transform: translateY(-7px) rotate(-3deg); }
-    50% { transform: translateY(-4px) rotate(3deg); }
+  @media (prefers-reduced-motion: no-preference) {
+    #vista-botIA.activa .bot-mascota > svg { display: block; }
+    #vista-botIA.activa .bot-mascota > img { display: none; }
+    #vista-botIA.activa :is(.bot-torso, .bot-brazo, .bot-pie) { animation-duration: 3.5s; animation-timing-function: ease-in-out; }
+    #vista-botIA.activa .bot-torso { transform-origin: 166px 296px; animation-name: bot-enderezarse; }
+    #vista-botIA.activa .bot-brazo { transform-origin: 101px 203px; animation-name: bot-onda; }
+    #vista-botIA.activa .bot-pie { transform-origin: 179px 346px; animation-name: bot-bajar-pie; }
+  }
+  @keyframes bot-enderezarse {
+    0%, 6%, 100% { transform: rotate(0); }
+    32%, 76% { transform: rotate(-7deg); }
+  }
+  @keyframes bot-bajar-pie {
+    0%, 6%, 100% { transform: none; }
+    31%, 76% { transform: scaleY(1.18) rotate(24deg); }
+  }
+  @keyframes bot-onda {
+    0%, 27%, 82%, 100% { transform: rotate(0); }
+    42%, 63% { transform: rotate(-21deg); }
+    52%, 73% { transform: rotate(-6deg); }
   }
   @media (max-width: 600px) {
     .bot-panel { grid-template-columns: minmax(0, 1fr) minmax(70px, 27%); align-items: start; gap: 8px; }
     .bot-mascota { max-height: 150px; }
   }
-  @media (prefers-reduced-motion: reduce) { .bot-mascota { animation: none; } }
   .bot-estado { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap: 10px; margin: 14px 0; }
   .bot-estado[hidden] { display: none; }
   .bot-estado > div { background: var(--card-2, var(--card)); border: 1px solid var(--card-border); border-radius: 12px; padding: 12px 14px; min-width: 0; }
@@ -4221,7 +4240,36 @@
             <button type="button" class="btn btn-secundario" id="botIAReconectar" hidden onclick="iniciarConexionBotIA(true)">Reconectar WhatsApp</button>
           </div>
         </div>
-        <img class="bot-mascota" src="img/logo-ludox-texto-verde.png" alt="Logo de Ludox con el robot" loading="lazy">
+        <div class="bot-mascota" role="img" aria-label="El robot de Ludox saluda junto al logo">
+          <img src="img/logo-ludox-texto-verde.png" alt="" width="640" height="640" loading="lazy">
+          <svg viewBox="0 0 640 640" aria-hidden="true" focusable="false">
+            <defs>
+              <image id="bot-logo-original" href="img/logo-ludox-texto-verde.png" width="640" height="640"/>
+              <linearGradient id="bot-logo-columna" x2=".25" y2="1" gradientUnits="objectBoundingBox">
+                <stop stop-color="#9ef300"/>
+                <stop offset=".6" stop-color="#55d400"/>
+                <stop offset="1" stop-color="#287500"/>
+              </linearGradient>
+              <clipPath id="bot-simbolo"><path d="M285 88H640V513H257V466L269 454V287L286 251V218L289 181L284 158Z"/></clipPath>
+              <clipPath id="bot-letras"><rect y="514" width="640" height="126"/></clipPath>
+              <clipPath id="bot-cuerpo-fijo"><path d="M144 242L215 255L231 286L215 334L185 353L184 392L187 439L199 487V510H93L97 473L112 454L120 423L125 384L115 344L113 310L122 271Z"/></clipPath>
+              <clipPath id="bot-cuerpo-alto"><path d="M126 109L130 55L162 20L221 16L273 52L285 77L287 108L278 134L269 152L285 164L290 189L284 220L286 253L268 276L227 305L188 305L157 309L122 286L124 267L145 237L145 217L132 221L107 217L99 194L126 177L152 154L133 140Z"/></clipPath>
+              <clipPath id="bot-brazo-saludo"><path d="M70 198L80 170L93 148L103 137L103 112L118 106L127 121L127 142L137 153L134 181L121 207L113 223L94 229L76 219Z"/></clipPath>
+              <clipPath id="bot-pie-apoyado"><path d="M169 327L193 329L222 341L249 349L275 353L284 372L280 400L281 427L271 455L255 467L236 463L222 445L212 414L194 390L172 379L154 364L153 344Z"/></clipPath>
+            </defs>
+            <!-- Símbolo y letras fijos. La columna cubre la parte que tapa el robot al apoyarse. -->
+            <path fill="url(#bot-logo-columna)" d="M272 93Q291 94 306 106L305 469L262 467L272 447Z"/>
+            <use href="#bot-logo-original" clip-path="url(#bot-simbolo)"/>
+            <use class="bot-logo-claro" href="#bot-logo-original" clip-path="url(#bot-letras)"/>
+            <image class="bot-logo-oscuro" href="img/logo-ludox.png?v=robot-verde" width="640" height="640" clip-path="url(#bot-letras)"/>
+            <use href="#bot-logo-original" clip-path="url(#bot-cuerpo-fijo)"/>
+            <g class="bot-pie"><use href="#bot-logo-original" clip-path="url(#bot-pie-apoyado)"/></g>
+            <g class="bot-torso">
+              <use href="#bot-logo-original" clip-path="url(#bot-cuerpo-alto)"/>
+              <g class="bot-brazo"><use href="#bot-logo-original" clip-path="url(#bot-brazo-saludo)"/></g>
+            </g>
+          </svg>
+        </div>
       </div>
       <div class="card" style="margin-top:16px;">
         <h2>Bitácora del Bot IA</h2>
