@@ -534,6 +534,14 @@
     color: var(--text);
   }
   .canal-contacto:hover { border-color: rgba(56, 224, 240, 0.4); }
+  .canal-contacto.canal-whatsapp {
+    background: #213b30;
+    border-color: #537954;
+    color: #e2ffa9;
+  }
+  .canal-contacto.canal-whatsapp:hover { background: #2a4737; border-color: #d5fa7e; }
+  .canal-whatsapp:focus-visible { outline: 2px solid #d5fa7e; outline-offset: 3px; }
+  .canal-contacto.canal-whatsapp .valor { color: #c9e2cf; }
   .canal-contacto .icono { font-size: 16px; }
   .canal-contacto .valor { color: var(--text-dim); margin-left: auto; font-size: 13px; }
 
@@ -1039,9 +1047,9 @@ Total Jugadas: 4
         <span class="icono">✉</span> Email
         <span class="valor" id="valorEmail">—</span>
       </a>
-      <a class="canal-contacto" id="canalTelefono" href="#" style="display:none;">
-        <span class="icono">☎</span> Teléfono
-        <span class="valor" id="valorTelefono">—</span>
+      <a class="canal-contacto canal-whatsapp" id="canalWhatsApp" href="https://wa.me/12063127145?text=Hola%2C%20quiero%20solicitar%20una%20demo%20de%20Ludox." target="_blank" rel="noopener noreferrer">
+        <span class="icono" aria-hidden="true">✆</span> WhatsApp
+        <span class="valor">Abrir chat ↗</span>
       </a>
 
       <div class="separador-o">o mandanos un mensaje</div>
@@ -1128,22 +1136,12 @@ if (window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-m
 
 document.getElementById('anioActual').textContent = new Date().getFullYear();
 
-// =================================================================
-// Datos de contacto (15-09-2026): el teléfono todavía no está cargado —
-// cuando lo den, alcanza con completar TELEFONO_CONTACTO abajo (formato
-// "+58 xxx xxx xxxx") para que el canal de teléfono aparezca solo, sin
-// tocar nada más de este archivo.
-// =================================================================
 const EMAIL_CONTACTO = 'contacto@ludoxapp.com';
-const TELEFONO_CONTACTO = ''; // ej: '+58 412 1234567' — vacío = se oculta el canal
+const canalWhatsApp = document.getElementById('canalWhatsApp');
+const whatsappContacto = new URL(canalWhatsApp.href);
 
 document.getElementById('valorEmail').textContent = EMAIL_CONTACTO;
 document.getElementById('canalEmail').href = 'mailto:' + EMAIL_CONTACTO;
-if (TELEFONO_CONTACTO) {
-  document.getElementById('valorTelefono').textContent = TELEFONO_CONTACTO;
-  document.getElementById('canalTelefono').href = 'https://wa.me/' + TELEFONO_CONTACTO.replace(/[^0-9]/g, '');
-  document.getElementById('canalTelefono').style.display = 'flex';
-}
 
 const overlay = document.getElementById('overlayContacto');
 
@@ -1160,6 +1158,11 @@ const TEXTOS_MODAL_CONTACTO = {
 function abrirContacto(origen, producto = '') {
   productoDemo = producto;
   origenModalContacto = origen === 'demo' ? 'demo' : 'contacto';
+  const mensajeWhatsApp = origenModalContacto === 'demo'
+    ? 'Hola, quiero solicitar una demo de ' + (producto || 'Ludox') + '.'
+    : 'Hola, quiero información sobre Ludox.';
+  whatsappContacto.searchParams.set('text', mensajeWhatsApp);
+  canalWhatsApp.href = whatsappContacto.href;
   const textos = TEXTOS_MODAL_CONTACTO[origenModalContacto];
   document.getElementById('tituloModalContacto').textContent = producto ? 'Solicita una demo de ' + producto : textos.titulo;
   document.getElementById('subModalContacto').textContent = textos.sub;
