@@ -1,0 +1,17 @@
+@media (any-pointer: fine) and (forced-colors: none) {
+  body {
+    cursor: url("img/cursor-vector.png") 5 3, auto;
+  }
+
+  :where(a:any-link, button, summary, [role="button"], label[for], select) {
+    cursor: pointer;
+  }
+
+  :where(input, textarea, [contenteditable]:not([contenteditable="false"])) {
+    cursor: auto;
+  }
+
+  :where(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
