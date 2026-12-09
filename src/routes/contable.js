@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const asyncHandler = require('../middleware/asyncHandler');
+const { listarPrestamos, crearPrestamo, registrarAbono } = require('../services/contablePrestamos');
 const { cotizar, convertirCentavos } = require('../services/contableTasas');
 const { calcularManual, extraerLista } = require('../services/contableImportacion');
 const { hoy, esFecha, exigir, prepararEsquema, calcularCierre, obtenerCuentas } = require('../services/contable');
@@ -362,6 +363,31 @@ router.post('/:id/movimientos', ruta(async (req, res) => {
       return;
     }
     await guardar(id, semana, cliente, tipo, tipo === 'cobro' ? -importe : importe, { detalle });
+  });
+  res.status(201).json({ id });
+}));
+
+function comprobarAccesoPrestamos(req) {
+  exigir(req.libroContableId === req.params.id, 'Inicia sesión con el acceso propio de esta cuenta Contable.', 403);
+}
+
+router.get('/:id/prestamos', ruta(async (req, res) => {
+  comprobarAccesoPrestamos(req);
+  await libroAutorizado(db, req);
+  res.json({ prestamos: await listarPrestamos(db, req.params.id), hoy: hoy() });
+}));
+
+router.post('/:id/prestamos', ruta(async (req, res) => {
+  comprobarAccesoPrestamos(req);
+  await libroAutorizado(db, req);
+  res.status(201).json({ id: await crearPrestamo(db, req.params.id, req.body) });
+}));
+
+router.post('/:id/prestamos/:prestamoId/abonos', ruta(async (req, res) => {
+  comprobarAccesoPrestamos(req);
+  const id = await db.transaccion(async tx => {
+    await libroAutorizado(tx, req);
+    return registrarAbono(tx, req.params.id, req.params.prestamoId, req.body);
   });
   res.status(201).json({ id });
 }));

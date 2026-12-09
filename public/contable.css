@@ -164,3 +164,28 @@
   #vistaContable .ct-kpis div:nth-child(-n+2) { border-bottom:1px solid #dce4ef; }
   #vistaContable .ct-vistas-informe button { flex:1 1 calc(50% - 4px); }
 }
+
+#vistaContable #ct-prestamos > .ct-muted { margin:0 0 12px; }
+#vistaContable [data-form-prestamo], #vistaContable [data-abono-prestamo] { margin-top:12px; }
+#vistaContable .ct-encabezado-prestamos { margin-top:12px; }
+#vistaContable .ct-encabezado-prestamos h3 { margin:0; }
+#vistaContable .ct-prestamo { border:1px solid #d6e0ee; border-radius:9px; padding:12px; }
+#vistaContable .ct-prestamo > summary { display:grid; grid-template-columns:12px minmax(0,1fr) minmax(0,1fr); align-items:start; gap:8px; padding:2px; }
+#vistaContable .ct-prestamo > summary::before { content:""; width:7px; height:7px; margin:7px 0 0 2px; border:solid #526783; border-width:0 2px 2px 0; transform:rotate(-45deg); }
+#vistaContable .ct-prestamo[open] > summary::before { transform:rotate(45deg); }
+#vistaContable .ct-prestamo > summary > span { overflow-wrap:anywhere; }
+#vistaContable .ct-prestamo > summary > span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+#vistaContable .ct-prestamo > summary small { display:block; margin-top:3px; color:#465a77; font-weight:550; }
+#vistaContable .ct-prestamo[open] > summary { padding-bottom:10px; border-bottom:1px solid #d6e0ee; }
+#vistaContable .ct-prestamo-cifras { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:12px 0; }
+#vistaContable .ct-prestamo-cifras dt { color:#465a77; font-size:.83rem; }
+#vistaContable .ct-prestamo-cifras dd { font-weight:650; margin:3px 0 0; overflow-wrap:anywhere; }
+#vistaContable .ct-abonos-prestamo { padding:0; list-style:none; }
+#vistaContable .ct-abonos-prestamo li { padding:8px 0; border-bottom:1px solid #dce4ef; }
+#vistaContable .ct-abonos-prestamo p { margin:3px 0; overflow-wrap:anywhere; }
+@media (max-width:640px) {
+  #vistaContable .ct-prestamo-cifras { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #vistaContable .ct-lateral nav:has([data-vista="prestamos"]) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+#vistaContable :is([data-acciones-grupo], [data-acciones-prestamos], [data-origen-contable])[hidden] { display:none; }

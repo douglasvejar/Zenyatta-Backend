@@ -59,3 +59,36 @@ CREATE TABLE IF NOT EXISTS contable_tasas (
 );
 CREATE INDEX IF NOT EXISTS contable_tasas_por_dia ON contable_tasas (fuente, fecha, consultada_en DESC);
 ALTER TABLE contable_tasas ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS contable_prestamos (
+  libro_id uuid NOT NULL REFERENCES contable_libros(id),
+  id uuid NOT NULL,
+  direccion text NOT NULL CHECK (direccion IN ('otorgado', 'recibido')),
+  persona text NOT NULL,
+  moneda text NOT NULL CHECK (moneda IN ('USD', 'BS')),
+  principal bigint NOT NULL CHECK (principal > 0),
+  tasa_unidades integer NOT NULL CHECK (tasa_unidades >= 0),
+  periodo text NOT NULL CHECK (periodo IN ('semanal', 'quincenal', 'mensual')),
+  fecha date NOT NULL,
+  nota text NOT NULL DEFAULT '',
+  creado_en timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (libro_id, id)
+);
+CREATE TABLE IF NOT EXISTS contable_prestamos_abonos (
+  libro_id uuid NOT NULL,
+  prestamo_id uuid NOT NULL,
+  id uuid NOT NULL,
+  fecha date NOT NULL,
+  capital bigint NOT NULL,
+  interes bigint NOT NULL,
+  referencia text NOT NULL DEFAULT '',
+  reversion_de uuid,
+  creado_en timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (libro_id, prestamo_id, id),
+  UNIQUE (libro_id, prestamo_id, reversion_de),
+  FOREIGN KEY (libro_id, prestamo_id) REFERENCES contable_prestamos(libro_id, id),
+  FOREIGN KEY (libro_id, prestamo_id, reversion_de) REFERENCES contable_prestamos_abonos(libro_id, prestamo_id, id),
+  CHECK ((reversion_de IS NULL AND capital >= 0 AND interes >= 0 AND capital + interes > 0)
+      OR (reversion_de IS NOT NULL AND capital <= 0 AND interes <= 0 AND capital + interes < 0))
+);
+ALTER TABLE contable_prestamos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE contable_prestamos_abonos ENABLE ROW LEVEL SECURITY;
