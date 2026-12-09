@@ -74,6 +74,7 @@
   function mostrarAcceso() {
     sessionStorage.removeItem(claveLocal);
     estado = previa = destinoExportacion = cotizacionPago = null;
+    panel.insertBefore(status, catalogo);
     contenido.replaceChildren();
     catalogo.replaceChildren();
     acceso.hidden = false;
@@ -125,6 +126,7 @@
 
   function renderLibro() {
     origenImportacion = 'lista';
+    panel.insertBefore(status, catalogo);
     const { libro, cuentas, movimientos, filtros, hoy } = estado;
     tituloAcceso.hidden = true;
     if (!libro.inicio) {
@@ -273,8 +275,11 @@
     const accionesPrestamos = contenido.querySelector('[data-acciones-prestamos]');
     if (accionesPrestamos) accionesPrestamos.hidden = vista !== 'prestamos';
     if (vista === 'prestamos') {
+      contenido.querySelector('[data-mensajes-prestamos]').append(status);
       if (registrosPrestamos) pintarPrestamos();
       else operar(cargarPrestamos);
+    } else if (status.parentNode !== panel) {
+      panel.insertBefore(status, catalogo);
     }
     if (vista === 'movimientos') refrescarTasa(contenido.querySelector('[data-mov]'));
     if (enfocar) contenido.querySelector('[data-area]:not([hidden]) h2')?.focus();
@@ -286,7 +291,7 @@
         <h2 id="ct-titulo-prestamos" tabindex="-1">Préstamos</h2>
         ${sinConfigurar ? boton('Configurar cierres del grupo', 'type="button" data-vista="configuracion"') : ''}
       </div>
-      <p class="ct-muted">Capital e intereses de tus préstamos otorgados y recibidos.</p>
+      <div data-mensajes-prestamos></div>
       <div data-resumen-prestamos></div>
       <details class="ct-block" data-alta-prestamo>
         <summary>Registrar un préstamo</summary>
@@ -354,11 +359,18 @@
       if (!acumulados.has(p.moneda)) acumulados.set(p.moneda, { otorgado: 0, recibido: 0 });
       acumulados.get(p.moneda)[p.direccion] += p.saldo;
     }
-    destino.innerHTML = [...acumulados.entries()].sort().map(([moneda, valores]) => `
-      <dl class="ct-saldos-principales">
-        <div class="ct-total ct-por-cobrar"><dt>Capital por cobrar</dt><dd>${monedaPrestamo(valores.otorgado, moneda)}</dd></div>
-        <div class="ct-total ct-por-pagar"><dt>Capital por pagar</dt><dd>${monedaPrestamo(valores.recibido, moneda)}</dd></div>
-      </dl>`).join('');
+    const filas = [...acumulados.entries()].sort();
+    destino.innerHTML = filas.length ? `
+      <dl class="ct-totales-prestamos" aria-label="Capital pendiente por moneda">
+        <div class="ct-monto-prestamo ct-capital-cobrar">
+          <dt>Capital por cobrar</dt>
+          <dd>${filas.map(([moneda, valores]) => `<span>${monedaPrestamo(valores.otorgado, moneda)}</span>`).join('')}</dd>
+        </div>
+        <div class="ct-monto-prestamo ct-capital-pagar">
+          <dt>Capital por pagar</dt>
+          <dd>${filas.map(([moneda, valores]) => `<span>${monedaPrestamo(valores.recibido, moneda)}</span>`).join('')}</dd>
+        </div>
+      </dl>` : '';
   }
 
   function filtrarDirectorioPrestamos() {
@@ -416,9 +428,12 @@
             ${boton('Agregar préstamo', 'type="button" data-prestamo-en-ficha')}
           </div>
           <div data-resumen-ficha></div>
-          <label class="ct-filtro-prestamos">Mostrar <select data-filtro-prestamos>
+          <div class="ct-prestamos-barra">
+            <h4>${activa.prestamos.length} ${activa.prestamos.length === 1 ? 'préstamo' : 'préstamos'}</h4>
+            <label class="ct-filtro-prestamos">Tipo <select data-filtro-prestamos>
             ${opcion('todos','Todos los préstamos')}${opcion('otorgado','Otorgados')}${opcion('recibido','Recibidos')}
-          </select></label>
+            </select></label>
+          </div>
           ${visibles.length ? visibles.map(p => tarjetaPrestamo(p, idAbierto)).join('') :
             '<p class="ct-muted">No hay préstamos de este tipo para la persona seleccionada.</p>'}
         </section>
@@ -432,19 +447,33 @@
     const fmt = n => monedaPrestamo(n, p.moneda);
     const intereses = p.abonos.reduce((total, a) => total + Number(a.interes), 0);
     const reversados = new Set(p.abonos.map(a => a.reversionDe).filter(Boolean));
-    const etiquetas = p.direccion === 'otorgado' ? ['Capital por cobrar', 'Interés cobrado'] : ['Capital por pagar', 'Interés pagado'];
+    const otorgado = p.direccion === 'otorgado';
+    const capital = Number(p.principal);
+    const abonado = capital - p.saldo;
+    const fechaPrestamo = fechaCorta.format(new Date(p.fecha + 'T00:00:00Z'));
+    const corte = p.proximaFecha ? fechaCorta.format(new Date(p.proximaFecha + 'T00:00:00Z')) : null;
     return `<details class="ct-prestamo" data-prestamo-id="${p.id}" ${p.id === idAbierto ? 'open' : ''}>
       <summary>
-        <span>${nombrePrestamo(p.direccion)} · ${fechaCorta.format(new Date(p.fecha + 'T00:00:00Z'))}<small>${frecuenciasPrestamos[p.periodo]} · ${formatoTasaPrestamo.format(p.tasa)} % por período${p.nota ? ' · ' + esc(p.nota) : ''}</small></span>
-        <span>${fmt(p.saldo)} <small>${p.saldo ? etiquetas[0] : 'Capital liquidado'}</small></span>
+        <span class="ct-prestamo-clasificacion">
+          <span class="ct-prestamo-tipo ${otorgado ? 'ct-capital-cobrar' : 'ct-capital-pagar'}">${nombrePrestamo(p.direccion)}</span>
+          <span class="ct-prestamo-fecha">${fechaPrestamo}</span>
+          <small>${frecuenciasPrestamos[p.periodo]} · ${formatoTasaPrestamo.format(p.tasa)} % por período</small>
+        </span>
+        <span class="ct-prestamo-saldo">${fmt(p.saldo)}
+          <small>${corte ? 'Próximo corte · ' + corte : 'Capital liquidado'}</small>
+        </span>
       </summary>
+      <div class="ct-prestamo-avance">
+        <div><strong>Capital abonado</strong><span>${fmt(abonado)}</span></div>
+        <progress value="${abonado}" max="${capital}" aria-label="Progreso del capital abonado"></progress>
+      </div>
       <dl class="ct-prestamo-cifras">
-        <div><dt>Capital inicial</dt><dd>${fmt(p.principal)}</dd></div>
-        <div><dt>Interés por período</dt><dd>${formatoTasaPrestamo.format(p.tasa)} % · ${fmt(p.interesPeriodo)}</dd></div>
-        <div><dt>${etiquetas[1]}</dt><dd>${fmt(intereses)}</dd></div>
-        <div><dt>Próxima fecha del calendario</dt><dd>${p.proximaFecha ? fechaCorta.format(new Date(p.proximaFecha + 'T00:00:00Z')) : '—'}</dd></div>
+        <div><dt>Capital inicial</dt><dd>${fmt(capital)}</dd></div>
+        <div><dt>Interés por período</dt><dd>${fmt(p.interesPeriodo)}</dd></div>
+        <div><dt>${otorgado ? 'Interés cobrado' : 'Interés pagado'}</dt><dd>${fmt(intereses)}</dd></div>
+        ${p.primerCorte ? `<div><dt>Primer corte</dt><dd>${fechaCorta.format(new Date(p.primerCorte + 'T00:00:00Z'))}</dd></div>` : ''}
       </dl>
-      <p class="ct-muted">Registrado el ${fechaCorta.format(new Date(p.fecha + 'T00:00:00Z'))}${p.primerCorte ? ' · Primer corte ' + fechaCorta.format(new Date(p.primerCorte + 'T00:00:00Z')) : ''}${p.nota ? ' · ' + esc(p.nota) : ''}</p>
+      ${p.nota ? '<p class="ct-muted ct-prestamo-nota">' + esc(p.nota) + '</p>' : ''}
       <details class="ct-block"><summary>${p.direccion === 'otorgado' ? 'Registrar cobro' : 'Registrar pago'}</summary>
         <form data-abono-prestamo class="ct-form">
           <label>Fecha <input name="fecha" type="date" min="${p.fecha}" max="${estado.hoy}" value="${estado.hoy}" required></label>
@@ -778,6 +807,7 @@
         }
         await cargarPrestamos(prestamoId || respuesta.id);
         if (!prestamoId) contenido.querySelector('[data-alta-prestamo]').open = false;
+        contenido.querySelector('.ct-prestamo[open] > summary')?.focus();
         intentoPrestamo = null;
       }, f.matches('[data-form-prestamo]') ? 'Préstamo registrado.' : 'Movimiento de préstamo registrado.');
     } else if (f.matches('[data-configuracion]')) {

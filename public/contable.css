@@ -206,9 +206,6 @@
 #vistaContable .ct-ficha-prestamos { min-width:0; padding:15px; border:1px solid #d4e0ef; border-radius:10px; }
 #vistaContable .ct-ficha-prestamos .ct-encabezado-prestamos { margin-top:0; align-items:center; }
 #vistaContable #ct-titulo-ficha-prestamos { min-width:0; overflow-wrap:anywhere; }
-#vistaContable .ct-ficha-prestamos [data-resumen-ficha] .ct-saldos-principales { margin-top:8px; gap:8px; }
-#vistaContable .ct-ficha-prestamos [data-resumen-ficha] .ct-total { padding:9px 11px; }
-#vistaContable .ct-ficha-prestamos [data-resumen-ficha] .ct-total dd { font-size:1.12rem; }
 #vistaContable .ct-filtro-prestamos { width:fit-content; max-width:100%; margin:14px 0 10px; }
 #vistaContable [data-resumen-prestamos]:not(:empty) { margin-bottom:15px; }
 @media (max-width:1080px) {
@@ -220,4 +217,42 @@
   #vistaContable .ct-fichas-prestamos { gap:10px; }
   #vistaContable .ct-ficha-prestamos, #vistaContable .ct-directorio-prestamos { padding:10px; }
   #vistaContable .ct-form-prestamo .ct-nota-prestamo { grid-column:1 / -1; }
+}
+
+#vistaContable [data-mensajes-prestamos] .ct-status { position:static; }
+#vistaContable [data-mensajes-prestamos] .ct-status:not(:empty):not(.ct-error) { border-color:#c2d8e9; background:#f0f7fd; color:#274563; }
+#vistaContable .ct-totales-prestamos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:0; }
+#vistaContable .ct-monto-prestamo { min-width:0; padding:10px 13px; border:1px solid; border-radius:8px; }
+#vistaContable .ct-capital-cobrar { background:#eaf6f1; border-color:#bcdbce; color:#164b3a; }
+#vistaContable .ct-capital-pagar { background:#fff2ef; border-color:#ebccc3; color:#813629; }
+#vistaContable .ct-monto-prestamo dt { font-size:.83rem; font-weight:700; }
+#vistaContable .ct-monto-prestamo dd { display:flex; flex-wrap:wrap; gap:5px 14px; margin:4px 0 0; font-size:1.2rem; font-weight:760; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#vistaContable [data-resumen-ficha] .ct-monto-prestamo { padding:8px 10px; }
+#vistaContable [data-resumen-ficha] .ct-monto-prestamo dd { font-size:1rem; }
+#vistaContable .ct-prestamos-barra { display:flex; align-items:end; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:13px 0 9px; }
+#vistaContable .ct-prestamos-barra h4, #vistaContable .ct-prestamos-barra label { margin:0; }
+#vistaContable .ct-prestamos-barra select { padding:6px 9px; font:inherit; }
+#vistaContable .ct-prestamo { padding:10px 12px; }
+#vistaContable .ct-prestamo[open] { border-color:#a9bddc; background:#f9fbfe; }
+#vistaContable .ct-prestamo > summary { grid-template-columns:12px minmax(0,1fr) minmax(138px,.72fr); }
+#vistaContable .ct-prestamo-clasificacion { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 7px; }
+#vistaContable .ct-prestamo-clasificacion small { width:100%; }
+#vistaContable .ct-prestamo-tipo { display:inline-block; padding:2px 6px; border-width:1px; border-style:solid; border-radius:5px; font-size:.75rem; }
+#vistaContable .ct-prestamo-fecha { color:#465a77; font-size:.86rem; font-weight:630; }
+#vistaContable .ct-prestamo-saldo { color:#1b3253; }
+#vistaContable .ct-prestamo-saldo small { font-size:.8rem; }
+#vistaContable .ct-prestamo-avance { display:grid; gap:4px; margin:10px 0; }
+#vistaContable .ct-prestamo-avance > div { display:flex; align-items:baseline; justify-content:space-between; gap:7px; flex-wrap:wrap; color:#304663; font-size:.83rem; }
+#vistaContable .ct-prestamo-avance progress { width:100%; height:8px; border:0; border-radius:8px; background:#dce6f5; accent-color:#365eb8; overflow:hidden; }
+#vistaContable .ct-prestamo-avance progress::-webkit-progress-bar { background:#dce6f5; }
+#vistaContable .ct-prestamo-avance progress::-webkit-progress-value { background:#365eb8; }
+#vistaContable .ct-prestamo-avance progress::-moz-progress-bar { background:#365eb8; }
+#vistaContable .ct-prestamo-nota { margin:7px 0 10px; overflow-wrap:anywhere; }
+#vistaContable .ct-prestamo .ct-block { padding:10px 0; }
+@media (max-width:540px) {
+  #vistaContable [data-acciones-prestamos] { grid-template-columns:1fr; }
+  #vistaContable .ct-prestamo > summary { grid-template-columns:9px minmax(0,1fr) minmax(104px,.8fr); gap:6px; }
+  #vistaContable .ct-monto-prestamo { padding:8px; }
+  #vistaContable .ct-monto-prestamo dd { font-size:1rem; }
+  #vistaContable .ct-prestamo-saldo { font-size:.92rem; }
 }
