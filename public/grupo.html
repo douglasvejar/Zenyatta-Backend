@@ -722,41 +722,40 @@
   #loginError { margin: 0; color: #ffbcb7; font-size: 13px; line-height: 1.45; }
   #loginError:not(:empty) { margin-top: 12px; }
 
-  /* =================================================================
-     VIDEO DE FONDO — pantalla de login del Grupo (18-09-2026) — pedido:
-     video de fondo con tema deportes/carreras de caballos, SIN sonido,
-     SOLO en esta vista. Van DENTRO de #vistaLogin (no del body) para
-     que desaparezcan solos en cuanto iniciarSesion() oculta esta vista
-     con display:none (ver public/app.js) — un descendiente con
-     position:fixed igual se oculta si un ancestro tiene display:none.
-     El <script> de más abajo además llama a video.pause() en ese mismo
-     momento, para no dejarlo decodificando de fondo sin verse.
-     z-index -1 (el mismo nivel que .fondo-logo-marca, pero después en
-     el DOM, así se pinta encima de esa marca de agua) + un degradado
-     oscuro encima en z-index 0 (por debajo de .login-shell, que ya usa
-     z-index:1) para que la tarjeta de login se siga leyendo perfecto
-     encima del video. Si el video no carga, queda el "poster" (el logo)
-     y el degradado oscuro de siempre — nunca se ve roto.
-     ================================================================= */
-  .fondo-video-login {
-    position: fixed;
-    top: 0; left: 0;
-    width: 100%; height: 100%;
-    object-fit: cover;
-    z-index: -1;
-    pointer-events: none;
-  }
-  /* 18-09-2026, segunda vuelta: pedido explícito "el video abajo claro" —
-     el degradado anterior (0.75/0.88) oscurecía demasiado el video. Se
-     baja a la mitad para que el video se vea claro/nítido; la tarjeta ya
-     no depende de este degradado para leerse (tiene su propio fondo
-     sólido + resplandor, ver ".login-shell .container" más arriba). */
-  .fondo-video-login-degradado {
+  .fondo-login {
     position: fixed;
     inset: 0;
     z-index: 0;
-    background: linear-gradient(rgba(3,6,15,0.32), rgba(3,6,15,0.5));
+    background: #0a1220 url("img/ludox-acceso-deportivo.jpg") center / cover no-repeat;
     pointer-events: none;
+  }
+  .fondo-login::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 32%, transparent 18%, rgba(4, 9, 19, .50) 100%);
+  }
+  .fondo-video-login {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+  }
+  .fondo-video-login.reproduciendo { opacity: 1; }
+  .login-shell .fondo-login-control {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    min-height: 44px;
+    padding: 8px 13px;
+    background: #101923;
+    border: 1px solid #61776a;
+    color: #e2eee6;
+    font-size: 13px;
+  }
+  .fondo-login-control:focus-visible { outline: 2px solid #d5fa7e; outline-offset: 3px; }
+  @media (max-width: 720px), (pointer: coarse), (prefers-reduced-motion: reduce) {
+    .fondo-video-login, .fondo-login-control { display: none; }
   }
 
   /* =================================================================
@@ -1093,19 +1092,10 @@
      PANTALLA DE LOGIN (rol "Grupo") — antes de esto no se ve nada más.
      ================================================================= -->
 <div class="login-shell" id="vistaLogin">
-  <!-- Video de fondo, SIN sonido, SOLO visible mientras esta vista está a
-       la vista — ver la nota grande junto a ".fondo-video-login" en el
-       <style> de arriba. 18-09-2026: el usuario pidió variedad de
-       deportes, no solo caballos ("colocaste solo caballos te dije que
-       tambien debe tener deportes, beisbol basket, nfl futbol etc"), así
-       que en vez de UN solo clip en loop, este <video> va cambiando de
-       clip (uno por deporte) — ver el <script> del final del archivo,
-       que arma la lista y hace avanzar el "src" cuando cada clip termina
-       (evento "ended", SIN el atributo loop). -->
-  <video class="fondo-video-login" id="videoFondoLogin" autoplay muted playsinline>
-    <source src="https://cdn.pixabay.com/video/2017/02/27/7969-205946421_large.mp4" type="video/mp4">
-  </video>
-  <div class="fondo-video-login-degradado" aria-hidden="true"></div>
+  <div class="fondo-login" aria-hidden="true">
+    <!-- Tomas: hipódromo (Pixabay 7969) y campos nocturnos (Mixkit 42355). -->
+    <video class="fondo-video-login" id="videoFondoLogin" data-src="videos/ludox-acceso-deportivo.mp4" preload="none" muted playsinline loop></video>
+  </div>
   <div class="login-presentacion">
     <div class="login-logo-principal">
       <img src="img/logo-ludox.png" alt="Robot de Ludox apoyado en el logo verde" width="640" height="640">
@@ -1132,6 +1122,7 @@
       <p id="loginError" role="alert"></p>
     </div>
   </div>
+  <button type="button" id="controlFondoLogin" class="fondo-login-control" hidden>Pausar fondo</button>
 </div>
 
 <!-- ================================================================
@@ -2532,110 +2523,53 @@ ronaldo -267" style="width:100%; font-family:monospace;"></textarea>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="app.js"></script>
 <script>
-  // =================================================================
-  // Video de fondo del login — lista de clips (uno por deporte) + pausa
-  // cuando no se ve (18-09-2026).
-  //
-  // 1) LISTA DE CLIPS: el usuario pidió variedad ("debe tener deportes,
-  //    beisbol basket, nfl futbol etc", además de los caballos que ya
-  //    había). En vez de un solo <source> en loop, se arma un playlist
-  //    mudo que va rotando — cuando un clip termina ("ended"), pasa al
-  //    siguiente, y al llegar al final vuelve a empezar. Todos son video
-  //    libres (licencia Pixabay Content License, gratis/uso comercial,
-  //    sin marca de agua) referenciados por URL directa (hotlink), mismo
-  //    criterio que el clip de caballos que ya se había puesto.
-  // 18-09-2026, segunda vuelta: el clip de básquetbol (Pixabay 5534-...)
-  // resultó estar roto — el <video> se quedaba trabado en el logo porque
-  // el script solo escuchaba el evento "ended" (nunca llega si un clip
-  // no carga; lo que llega ahí es "error"). Se reemplazan básquetbol/NFL/
-  // fútbol por clips de Mixkit (mixkit.co, licencia libre/uso comercial,
-  // sin marca de agua) y se deja el mismo patrón assets.mixkit.co/videos/
-  // {id}/{id}-{calidad}.mp4 confirmado en varias páginas distintas de su
-  // catálogo. Caballos y béisbol (Pixabay) quedan igual: el usuario
-  // confirmó por captura que esos dos SÍ se ven bien.
-  var CLIPS_FONDO_LOGIN = [
-    'https://cdn.pixabay.com/video/2017/02/27/7969-205946421_large.mp4', // carreras de caballos
-    'https://cdn.pixabay.com/video/2020/11/06/54597-477445109_large.mp4', // béisbol
-    'https://assets.mixkit.co/videos/44464/44464-720.mp4', // básquetbol
-    'https://assets.mixkit.co/videos/2270/2270-360.mp4', // fútbol americano / NFL
-    'https://assets.mixkit.co/videos/2915/2915-360.mp4' // fútbol / soccer
-  ];
-  (function () {
-    try {
-      var vistaLogin = document.getElementById('vistaLogin');
-      var video = document.getElementById('videoFondoLogin');
-      if (!vistaLogin || !video) return;
+  (() => {
+    const login = document.getElementById('vistaLogin');
+    const video = document.getElementById('videoFondoLogin');
+    const control = document.getElementById('controlFondoLogin');
+    const fondoFijo = window.matchMedia('(max-width: 720px), (pointer: coarse), (prefers-reduced-motion: reduce)');
+    let pausado = false;
 
-      var indiceClipActual = 0;
-      var temporizadorSeguridad = null;
-
-      function limpiarTemporizadorSeguridad() {
-        if (temporizadorSeguridad) {
-          clearTimeout(temporizadorSeguridad);
-          temporizadorSeguridad = null;
+    function actualizarFondo() {
+      if (fondoFijo.matches) {
+        video.pause();
+        if (video.hasAttribute('src')) {
+          video.removeAttribute('src');
+          video.load();
         }
+        video.classList.remove('reproduciendo');
+        control.hidden = true;
+        return;
       }
-
-      // AVANZAR AL SIGUIENTE CLIP: se centraliza acá (en vez de repetir la
-      // cuenta módulo en cada listener) porque ahora hay TRES caminos que
-      // deben poder avanzar el playlist: el clip termina bien ("ended"),
-      // el clip falla al cargar ("error" — esto es lo que le pasaba al
-      // básquetbol y dejaba todo trabado), o el clip ni termina ni tira
-      // error pero tampoco arranca a reproducirse nunca (red lenta, URL
-      // que cuelga) — para ese tercer caso hay un temporizador de
-      // seguridad de 8s más abajo. Los tres casos llaman a esta misma
-      // función, así el "bucle sin fin" pedido nunca se puede quedar
-      // atascado en un solo clip roto.
-      function siguienteClip(retrasoMs) {
-        limpiarTemporizadorSeguridad();
-        setTimeout(function () {
-          indiceClipActual = (indiceClipActual + 1) % CLIPS_FONDO_LOGIN.length;
-          reproducirClipActual();
-        }, retrasoMs || 0);
+      if (login.style.display === 'none' || document.hidden || pausado) {
+        video.pause();
+        return;
       }
-
-      function reproducirClipActual() {
-        var fuente = video.querySelector('source');
-        fuente.src = CLIPS_FONDO_LOGIN[indiceClipActual];
-        video.load();
-        video.play().catch(function () {}); // autoplay puede rechazarse en algunos navegadores; el temporizador de seguridad de abajo lo resuelve igual
-        limpiarTemporizadorSeguridad();
-        temporizadorSeguridad = setTimeout(function () {
-          siguienteClip(0); // el clip nunca arrancó a reproducirse (ni "playing" ni "error") — se salta solo
-        }, 8000);
-      }
-
-      // "playing" = el clip arrancó de verdad → ya no hace falta la red de
-      // seguridad para ESTE clip.
-      video.addEventListener('playing', limpiarTemporizadorSeguridad);
-      video.addEventListener('ended', function () { siguienteClip(0); });
-      video.addEventListener('error', function () { siguienteClip(300); }); // clip roto/404: saltar (con un pequeño respiro para no martillar la red)
-
-      reproducirClipActual(); // arranca el playlist desde el primer clip (antes dependía del <source> fijo del HTML; ahora lo maneja todo este script, con su propia red de seguridad desde el primer clip)
-
-      // 2) PAUSA CUANDO NO SE VE: iniciarSesion(), en app.js, oculta
-      //    #vistaLogin con style.display='none' tras un login exitoso; eso
-      //    ya alcanza para que el video deje de VERSE (un descendiente con
-      //    position:fixed se oculta igual si un ancestro tiene
-      //    display:none), pero acá además se llama a video.pause() en el
-      //    mismo momento para que no siga decodificando/reproduciendo de
-      //    fondo sin necesidad. Se usa un MutationObserver sobre el
-      //    atributo "style" de #vistaLogin en vez de tocar
-      //    iniciarSesion()/app.js directamente.
-      var observer = new MutationObserver(function () {
-        var oculto = vistaLogin.style.display === 'none';
-        if (oculto) {
-          video.pause();
-          limpiarTemporizadorSeguridad();
-        } else if (video.paused) {
-          video.play().catch(function () {});
-        }
-      });
-      observer.observe(vistaLogin, { attributes: true, attributeFilter: ['style'] });
-    } catch (e) {
-      // Si algo falla acá (navegador viejo sin MutationObserver, etc.), el
-      // login sigue funcionando igual — esto es solo una optimización.
+      if (!video.hasAttribute('src')) video.src = video.dataset.src;
+      video.play().catch(() => {});
     }
+
+    video.addEventListener('playing', () => {
+      if (fondoFijo.matches || login.style.display === 'none' || document.hidden || pausado) {
+        video.pause();
+        return;
+      }
+      video.classList.add('reproduciendo');
+      control.hidden = false;
+    });
+    video.addEventListener('error', () => {
+      video.classList.remove('reproduciendo');
+      control.hidden = true;
+    });
+    control.addEventListener('click', () => {
+      pausado = !pausado;
+      control.textContent = pausado ? 'Reproducir fondo' : 'Pausar fondo';
+      actualizarFondo();
+    });
+    fondoFijo.addEventListener('change', actualizarFondo);
+    document.addEventListener('visibilitychange', actualizarFondo);
+    new MutationObserver(actualizarFondo).observe(login, { attributes: true, attributeFilter: ['style'] });
+    actualizarFondo();
   })();
 
   // (24-09-2026, segunda vuelta) El rail "Mesa de Operador"
