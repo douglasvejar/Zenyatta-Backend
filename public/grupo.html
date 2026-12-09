@@ -636,7 +636,7 @@
   .main-content { flex: 1; min-width: 0; }
 
   /* PANTALLA DE LOGIN */
-  .login-shell { max-width: 380px; margin: 60px auto; position: relative; z-index: 1; }
+  .login-shell { max-width: 1000px; margin: 60px auto; position: relative; z-index: 1; }
   /* La tarjeta del login pisa un video de fondo con movimiento (ver
      ".fondo-video-login" más abajo) — el usuario la vio "difuminada"
      (18-09-2026: "el cuadro donde se coloca las credenciales... se ve
@@ -653,7 +653,31 @@
      — así la tarjeta se despega igual sin importar el clip que esté
      pasando. El fondo sigue siendo un color sólido (nada de blur/
      transparencia) para que el texto se lea nítido. */
+  .login-presentacion {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 380px);
+    align-items: center;
+    gap: clamp(24px, 5vw, 68px);
+  }
+  .login-logo-principal {
+    display: grid;
+    place-items: center;
+    background: radial-gradient(ellipse at center, rgba(12, 22, 24, .88), transparent 72%);
+  }
+  .login-logo-principal img {
+    display: block;
+    width: min(100%, 460px);
+    height: auto;
+    filter: drop-shadow(0 14px 24px rgba(0, 0, 0, .65));
+  }
+  @media (max-width: 720px) {
+    .login-presentacion { grid-template-columns: minmax(0, 380px); justify-content: center; gap: 12px; }
+    .login-logo-principal img { width: clamp(145px, 40vw, 210px); }
+  }
   .login-shell .container {
+    box-sizing: border-box;
+    width: 100%;
     padding: 32px;
     background: linear-gradient(160deg, #0d1226, #090c18);
     border: 1px solid rgba(56,224,240,0.4);
@@ -1066,26 +1090,31 @@
     <source src="https://cdn.pixabay.com/video/2017/02/27/7969-205946421_large.mp4" type="video/mp4">
   </video>
   <div class="fondo-video-login-degradado" aria-hidden="true"></div>
-  <div class="container">
-    <!-- "Deportes Zenyatta" era el nombre del negocio original para el que
-         se armó esta app (15-09-2026, a pedido del usuario) — ahora que la
-         plataforma se alquila a varios Grupos/clientes distintos, esta
-         pantalla de login (antes de que se sepa a qué Grupo pertenece
-         quien entra) muestra la marca de la propia plataforma,
-         Ludox Venezuela 🇻🇪, en vez del nombre de aquel negocio original. El
-         formulario de abajo (email/contraseña) no cambia. -->
-    <h1>Ludox Venezuela 🇻🇪</h1>
-    <p class="subtitulo">Inicia sesión con la cuenta de tu Grupo</p>
-    <div class="campo-login">
-      <label for="loginEmail">Usuario o correo</label>
-      <input type="text" id="loginEmail" placeholder="Usuario o correo" autocomplete="username" autocapitalize="none" spellcheck="false">
+  <div class="login-presentacion">
+    <div class="login-logo-principal">
+      <img src="img/logo-ludox.png" alt="Robot de Ludox apoyado en el logo verde" width="640" height="640">
     </div>
-    <div class="campo-login">
-      <label for="loginPassword">Contraseña</label>
-      <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
+    <div class="container">
+      <!-- "Deportes Zenyatta" era el nombre del negocio original para el que
+           se armó esta app (15-09-2026, a pedido del usuario) — ahora que la
+           plataforma se alquila a varios Grupos/clientes distintos, esta
+           pantalla de login (antes de que se sepa a qué Grupo pertenece
+           quien entra) muestra la marca de la propia plataforma,
+           Ludox Venezuela 🇻🇪, en vez del nombre de aquel negocio original. El
+           formulario de abajo (email/contraseña) no cambia. -->
+      <h1>Ludox Venezuela 🇻🇪</h1>
+      <p class="subtitulo">Inicia sesión con la cuenta de tu Grupo</p>
+      <div class="campo-login">
+        <label for="loginEmail">Usuario o correo</label>
+        <input type="text" id="loginEmail" placeholder="Usuario o correo" autocomplete="username" autocapitalize="none" spellcheck="false">
+      </div>
+      <div class="campo-login">
+        <label for="loginPassword">Contraseña</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button type="button" class="btn-login" onclick="iniciarSesion()">Iniciar sesión</button>
+      <p id="loginError"></p>
     </div>
-    <button type="button" class="btn-login" onclick="iniciarSesion()">Iniciar sesión</button>
-    <p id="loginError"></p>
   </div>
 </div>
 
