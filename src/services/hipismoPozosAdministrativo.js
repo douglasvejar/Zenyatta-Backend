@@ -103,7 +103,13 @@ async function publicar(grupoId) {
 
 // Agrupa escrituras cercanas y compara el pozo ya confirmado. No consulta en intervalos.
 function programar(grupoId) {
-  if (!grupoId || !require('./whatsappSesionesGrupo').estaConectada(grupoId)) return;
+  if (!grupoId) return;
+  const servicio = require('./whatsappServicio');
+  if (servicio.remoto()) {
+    servicio.ejecutar('pozos', grupoId).catch(e => console.warn('[pozosAdministrativo]', e.message));
+    return;
+  }
+  if (!require('./whatsappSesionesGrupo').estaConectada(grupoId)) return;
   const actual = pendientes.get(grupoId);
   if (actual) { actual.repetir = actual.enCurso; return; }
   const estado = { enCurso: false, repetir: false };

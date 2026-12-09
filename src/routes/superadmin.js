@@ -1,3 +1,4 @@
+const whatsappServicio = require('../services/whatsappServicio');
 // Rutas del rol "Súper-admin" (vos): crear grupos y activarlos/
 // desactivarlos a mano — el "interruptor manual, sin cobro automático"
 // del diagrama de arquitectura.
@@ -663,8 +664,7 @@ async function filaWhatsappPropio(id) {
 router.get('/grupos/:id/whatsapp-propio', asyncHandler(async (req, res) => {
   const fila = await filaWhatsappPropio(req.params.id);
   if (!fila) return res.status(404).json({ error: 'Grupo no encontrado.' });
-  const gestor = require('../services/whatsappSesionesGrupo');
-  const estado = gestor.estadoPublico(req.params.id);
+  const { qr: _qr, ...estado } = await whatsappServicio.ejecutar('estadoGrupo', req.params.id);
   res.json({ ...estado, funcionesDisponibles: FUNCIONES_CHAT, configuracion: fila.hipismo_chat_funciones || {},
     formatoPredeterminado: fila.hipismo_chat_plano_formato, vinculado: !!fila.whatsapp_propio_activo, autorizados: fila.whatsapp_propio_chats || (fila.whatsapp_propio_jid ? [fila.whatsapp_propio_jid] : []) });
 }));
@@ -697,7 +697,7 @@ router.patch('/grupos/:id/whatsapp-propio/observaciones/:observacion', asyncHand
 
 router.post('/grupos/:id/whatsapp-propio/refrescar', asyncHandler(async (req, res) => {
   try {
-    const grupos = await require('../services/whatsappSesionesGrupo').refrescarGrupos(req.params.id);
+    const grupos = await whatsappServicio.ejecutar('gruposDeGrupo', req.params.id);
     res.json({ grupos });
   } catch (e) {
     res.status(409).json({ error: e.message });
@@ -711,9 +711,8 @@ router.patch('/grupos/:id/whatsapp-propio/chats', asyncHandler(async (req, res) 
   }
   const fila = await filaWhatsappPropio(req.params.id);
   if (!fila) return res.status(404).json({ error: 'Grupo no encontrado.' });
-  const gestor = require('../services/whatsappSesionesGrupo');
   const existentes = fila.whatsapp_propio_chats || (fila.whatsapp_propio_jid ? [fila.whatsapp_propio_jid] : []);
-  const disponibles = new Set([...existentes, ...gestor.estadoPublico(req.params.id).grupos.map(g => g.jid)]);
+  const disponibles = new Set([...existentes, ...(await whatsappServicio.ejecutar('estadoGrupo', req.params.id)).grupos.map(g => g.jid)]);
   if (chats.some(jid => !disponibles.has(jid))) {
     return res.status(409).json({ error: 'Actualiza la lista del número vinculado antes de autorizar ese chat.' });
   }
@@ -894,8 +893,7 @@ router.patch('/grupos/:id/whatsapp-jid', asyncHandler(async (req, res) => {
 // distinta de `qrcode-terminal`, la de texto que ya se usaba).
 // =================================================================
 router.get('/whatsapp-estado', asyncHandler(async (req, res) => {
-  const { obtenerEstadoConexion } = require('../services/whatsappBot');
-  const estado = obtenerEstadoConexion();
+  const estado = await whatsappServicio.ejecutar('estado');
   res.json({
     conectado: estado.conectado,
     tieneQr: !!estado.ultimoQr,
@@ -934,18 +932,12 @@ router.post('/whatsapp-diagnosticar-sesiones', asyncHandler(async (req, res) => 
   if (!jid) {
     return res.status(400).json({ error: 'Falta el jid del grupo de WhatsApp a diagnosticar.' });
   }
-  const { obtenerSockActivo, diagnosticarSesionesGrupo } = require('../services/whatsappBot');
-  const sock = obtenerSockActivo();
-  if (!sock) {
-    return res.status(409).json({ error: 'El bot no está conectado a WhatsApp en este momento (revisa el QR/la conexión).' });
-  }
-  const resultado = await diagnosticarSesionesGrupo(sock, jid);
+  const resultado = await whatsappServicio.ejecutar('diagnostico', jid);
   res.json(resultado);
 }));
 
 router.get('/whatsapp-qr.png', asyncHandler(async (req, res) => {
-  const { obtenerEstadoConexion } = require('../services/whatsappBot');
-  const estado = obtenerEstadoConexion();
+  const estado = await whatsappServicio.ejecutar('estado');
   if (!estado.ultimoQr) {
     return res.status(404).json({ error: estado.conectado ? 'El WhatsApp ya está vinculado, no hay ningún QR pendiente.' : 'Todavía no llegó ningún código QR — espera unos segundos y vuelve a pedirlo.' });
   }
@@ -968,8 +960,7 @@ router.get('/whatsapp-qr.png', asyncHandler(async (req, res) => {
 // tiene que copiarlo/pegarlo a mano.
 // =================================================================
 router.get('/whatsapp-grupos-disponibles', asyncHandler(async (req, res) => {
-  const { obtenerEstadoConexion } = require('../services/whatsappBot');
-  const estado = obtenerEstadoConexion();
+  const estado = await whatsappServicio.ejecutar('estado');
   res.json({ conectado: estado.conectado, grupos: estado.gruposDisponibles || [] });
 }));
 
@@ -978,9 +969,8 @@ router.get('/whatsapp-grupos-disponibles', asyncHandler(async (req, res) => {
 // un grupo de WhatsApp nuevo DESPUÉS de que el bot ya estaba conectado
 // (ver el comentario grande en whatsappBot.refrescarGruposDisponibles).
 router.post('/whatsapp-grupos-disponibles/refrescar', asyncHandler(async (req, res) => {
-  const { refrescarGruposDisponibles } = require('../services/whatsappBot');
   try {
-    const grupos = await refrescarGruposDisponibles();
+    const grupos = await whatsappServicio.ejecutar('grupos');
     res.json({ grupos });
   } catch (e) {
     res.status(409).json({ error: e.message });
@@ -996,8 +986,7 @@ router.post('/whatsapp-grupos-disponibles/refrescar', asyncHandler(async (req, r
 // mandar, aunque LEER mensajes funcione bien) o simplemente se perdió el
 // vínculo y no hay forma de recuperarlo de otra manera.
 router.post('/whatsapp-olvidar-sesion', asyncHandler(async (req, res) => {
-  const { olvidarSesionWhatsapp } = require('../services/whatsappBot');
-  await olvidarSesionWhatsapp();
+  await whatsappServicio.ejecutar('olvidar');
   res.json({ ok: true });
 }));
 

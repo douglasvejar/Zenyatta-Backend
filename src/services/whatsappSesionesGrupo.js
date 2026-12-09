@@ -55,7 +55,11 @@ const deps = {
   // Un fallo temporal de la base debe reintentar la misma sesión, no crear un enlace vacío.
   crearAuth: async (id, baileys, dir) => {
     if (baileys.initAuthCreds && baileys.BufferJSON && baileys.proto) {
-      try { return await whatsappAuthDb.authEnBaseDeDatos(db, 'grupo-' + String(id), baileys); }
+      try {
+        const scope = 'grupo-' + String(id);
+        if (process.env.WHATSAPP_GENERAL_EN_BD === 'true') await whatsappAuthDb.importarSesionDeArchivos(db, scope, dir);
+        return await whatsappAuthDb.authEnBaseDeDatos(db, scope, baileys);
+      }
       catch (e) {
         if (e.code !== '42P01' || !fs.existsSync(path.join(dir, 'creds.json'))) throw e;
       }

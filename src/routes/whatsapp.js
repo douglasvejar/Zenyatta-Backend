@@ -1,3 +1,4 @@
+const whatsappServicio = require('../services/whatsappServicio');
 // =================================================================
 // RUTAS DEL PANEL DE WHATSAPP (03-09-2026, a pedido del usuario:
 // "existe alguna manera de que en mi chat de whatssap yo actualice la
@@ -53,7 +54,7 @@ router.use(requiereGrupo);
 router.use(requierePermiso('whatsapp'));
 
 function botActivado() {
-  return process.env.WHATSAPP_BOT_ACTIVADO === 'true';
+  return whatsappServicio.habilitado();
 }
 
 function servicioHabilitado(req) {
@@ -91,8 +92,7 @@ router.get('/estado', asyncHandler(async (req, res) => {
   let estadoBot = null;
   if (botActivado()) {
     try {
-      const { obtenerEstadoConexion } = require('../services/whatsappBot');
-      estadoBot = obtenerEstadoConexion();
+      estadoBot = await whatsappServicio.ejecutar('estado');
     } catch (e) {
       estadoBot = { conectado: false, error: 'El bot está activado pero no se pudo consultar su estado: ' + e.message };
     }
@@ -131,12 +131,7 @@ router.post('/dias/:fecha/enviar-resumen', asyncHandler(async (req, res) => {
   if (!req.grupo || !req.grupo.whatsapp_grupo_jid) {
     return res.status(400).json({ error: 'Este grupo todavía no tiene vinculado ningún grupo de WhatsApp (lo hace el Súper-admin).' });
   }
-  const { obtenerSockActivo, procesarDiaAbierto } = require('../services/whatsappBot');
-  const sock = obtenerSockActivo();
-  if (!sock) {
-    return res.status(409).json({ error: 'El bot no está conectado a WhatsApp en este momento (revisa el QR/la conexión).' });
-  }
-  const resultado = await procesarDiaAbierto(sock, req.grupoId, req.grupo.whatsapp_grupo_jid, req.params.fecha, { forzar: true });
+  const resultado = await whatsappServicio.ejecutar('resumen', req.grupoId, req.grupo.whatsapp_grupo_jid, req.params.fecha, { forzar: true });
   res.json(resultado);
 }));
 
@@ -162,12 +157,7 @@ router.post('/diagnosticar-sesiones', asyncHandler(async (req, res) => {
   if (!req.grupo || !req.grupo.whatsapp_grupo_jid) {
     return res.status(400).json({ error: 'Este grupo todavía no tiene vinculado ningún grupo de WhatsApp (lo hace el Súper-admin).' });
   }
-  const { obtenerSockActivo, diagnosticarSesionesGrupo } = require('../services/whatsappBot');
-  const sock = obtenerSockActivo();
-  if (!sock) {
-    return res.status(409).json({ error: 'El bot no está conectado a WhatsApp en este momento (revisa el QR/la conexión).' });
-  }
-  const resultado = await diagnosticarSesionesGrupo(sock, req.grupo.whatsapp_grupo_jid);
+  const resultado = await whatsappServicio.ejecutar('diagnostico', req.grupo.whatsapp_grupo_jid);
   res.json(resultado);
 }));
 

@@ -340,6 +340,11 @@ function obtenerSessionDir() {
     ? path.resolve(process.env.WHATSAPP_SESSION_DIR)
     : path.resolve('./whatsapp-session');
 }
+let socketGeneral = null;
+let authGeneral = null;
+let deteniendoGeneral = false;
+let reintentoGeneral;
+let reiniciandoGeneral = false;
 let sockActual = null; // el socket de Baileys ya conectado, o null si no hay conexión activa ahora mismo.
 
 // =================================================================
@@ -1289,13 +1294,18 @@ async function iniciarBotWhatsApp() {
   // llegara a cargar sin querer (no debería, ver server.js/routes/whatsapp.js),
   // que el error explote acá, en el momento de intentar arrancar el bot,
   // y no al momento de simplemente requerir el archivo.
-  const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
+  const baileys = require('@whiskeysockets/baileys');
+  const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
   const { Boom } = require('@hapi/boom');
   const qrcode = require('qrcode-terminal');
 
   const sessionDir = obtenerSessionDir();
 
-  const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
+  const enBd = process.env.WHATSAPP_GENERAL_EN_BD === 'true';
+  const authDb = require('./whatsappAuthDb');
+  if (enBd) await authDb.importarSesionDeArchivos(db, 'general', sessionDir);
+  const auth = enBd ? await authDb.authEnBaseDeDatos(db, 'general', baileys) : await useMultiFileAuthState(sessionDir);
+  const { state, saveCreds } = auth;
 
   // "Error: Connection Failure ... at Object.decodeFrame (noise-handler.js)"
   // visto en vivo en Railway (15-09-2026), nunca llegaba a mostrar el QR:
@@ -1323,13 +1333,16 @@ async function iniciarBotWhatsApp() {
   // asignado en esta misma línea: esta función solo se EJECUTA más
   // tarde, cuando de verdad haga falta mandar algo a un grupo, momento
   // en el que `sock` ya está totalmente asignado.
+  if (deteniendoGeneral) return;
   const sock = makeWASocket({
     auth: state,
     version: waVersion,
     cachedGroupMetadata: (jid) => obtenerMetadataGrupoCacheada(sock, jid)
   });
 
-  sock.ev.on('creds.update', saveCreds);
+  socketGeneral = sock;
+  authGeneral = auth;
+  sock.ev.on('creds.update', () => saveCreds().catch(e => console.error('[whatsappBot] Error al guardar sesión:', e.message)));
 
   // Si cambia la lista de participantes de un grupo (entra/sale/cambia
   // de rol alguien), la metadata cacheada de ESE grupo queda vieja — se
@@ -1341,6 +1354,7 @@ async function iniciarBotWhatsApp() {
   });
 
   sock.ev.on('connection.update', (update) => {
+    if (deteniendoGeneral || reiniciandoGeneral || socketGeneral !== sock) return;
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
@@ -1351,6 +1365,7 @@ async function iniciarBotWhatsApp() {
 
     if (connection === 'open') {
       estadoConexion.conectado = true;
+      estadoConexion.ultimoQr = null;
       estadoConexion.ultimoError = null;
       sockActual = sock;
       console.log('[whatsappBot] Conectado a WhatsApp.');
@@ -1361,6 +1376,7 @@ async function iniciarBotWhatsApp() {
     if (connection === 'close') {
       estadoConexion.conectado = false;
       sockActual = null;
+      socketGeneral = null;
       const motivo = lastDisconnect && lastDisconnect.error ? new Boom(lastDisconnect.error) : null;
       const cerroSesion = motivo && motivo.output && motivo.output.statusCode === DisconnectReason.loggedOut;
       if (cerroSesion) {
@@ -1376,7 +1392,7 @@ async function iniciarBotWhatsApp() {
       } else {
         estadoConexion.ultimoError = 'Se perdió la conexión con WhatsApp, reintentando...';
         console.log('[whatsappBot] Conexión perdida, reintentando...');
-        iniciarBotWhatsApp().catch(e => console.error('[whatsappBot] Error al reconectar:', e));
+        programarReconectarGeneral(auth);
         // No urgente: se espera TIEMPO_ANTES_DE_ALERTAR_MS por si el
         // reintento de arriba ya la resuelve solo, sin mandar ruido.
         programarOAlertarCaidaWhatsapp('se perdió la conexión', false);
@@ -1412,57 +1428,92 @@ async function iniciarBotWhatsApp() {
 // arranca el bot de nuevo al toque — que va a mostrar un QR nuevo para
 // escanear, como la primera vez.
 // =================================================================
+function programarReconectarGeneral(auth) {
+  if (deteniendoGeneral || reiniciandoGeneral || reintentoGeneral) return;
+  reintentoGeneral = setTimeout(async () => {
+    reintentoGeneral = null;
+    try {
+      await auth?.drenar?.();
+      if (!deteniendoGeneral && !reiniciandoGeneral) await iniciarBotWhatsApp();
+    } catch (e) {
+      console.error('[whatsappBot] Error al reconectar:', e.message);
+      programarReconectarGeneral(auth);
+    }
+  }, 5000);
+}
+
+async function apagarConexion() {
+  deteniendoGeneral = true;
+  clearTimeout(reintentoGeneral);
+  cancelarTemporizadorAlertaWhatsapp();
+  socketGeneral?.end();
+  socketGeneral = null;
+  sockActual = null;
+  await authGeneral?.drenar?.();
+}
+
 async function olvidarSesionWhatsapp() {
   const fs = require('fs');
   const sessionDir = obtenerSessionDir();
 
-  if (sockActual) {
-    try {
-      await sockActual.logout();
-    } catch (e) {
-      // No es grave si esto falla (ej. la conexión ya estaba caída) — se
-      // sigue igual con el borrado local, que es la parte que de verdad
-      // importa para poder volver a empezar.
-      console.error('[whatsappBot] No se pudo avisarle a WhatsApp del cierre de sesión (se sigue igual borrando la sesión local):', e.message);
-    }
-  }
-  sockActual = null;
-  // Se cancela cualquier alerta pendiente/activa sin mandar el correo de
-  // "se recuperó" (esto es un reinicio a mano por el Súper-admin, no una
-  // reconexión real) — el próximo "connection === 'close'"/"'open'" de
-  // verdad ya arma su propio ciclo desde cero.
-  cancelarTemporizadorAlertaWhatsapp();
-  desconectadoDesdeEn = null;
-  estadoConexion = { conectado: false, ultimoQr: null, ultimoError: null, gruposDisponibles: [], ultimoErrorEnvio: null, alertaActiva: false, alertaDesdeEn: null };
-
-  // "EBUSY: resource busy or locked, rmdir ..." (15-09-2026, error real
-  // visto en vivo en Railway): WHATSAPP_SESSION_DIR es, en producción, el
-  // punto de MONTAJE del Volumen persistente — se puede borrar (y
-  // recrear) todo lo que hay ADENTRO sin problema, pero el sistema
-  // operativo no deja borrar esa carpeta-montaje en sí (fs.rmSync() de
-  // arriba intentaba borrar el punto de montaje entero, no solo su
-  // contenido). El arreglo: recorrer lo que hay adentro y borrar cada
-  // archivo/subcarpeta uno por uno, dejando la carpeta-montaje intacta —
-  // useMultiFileAuthState() la vuelve a llenar sola con una sesión nueva
-  // en cuanto arranca el bot de nuevo, un par de líneas más abajo.
+  if (reiniciandoGeneral) return;
+  reiniciandoGeneral = true;
+  clearTimeout(reintentoGeneral);
+  reintentoGeneral = null;
   try {
-    if (fs.existsSync(sessionDir)) {
-      for (const nombre of fs.readdirSync(sessionDir)) {
-        if (nombre === 'grupos') continue; // sesiones propias por grupo (whatsappSesionesGrupo.js): no se tocan
-        fs.rmSync(path.join(sessionDir, nombre), { recursive: true, force: true });
+    if (socketGeneral) {
+      try {
+        if (sockActual) await sockActual.logout();
+        else socketGeneral.end();
+      } catch (e) {
+        // No es grave si esto falla (ej. la conexión ya estaba caída) — se
+        // sigue igual con el borrado local, que es la parte que de verdad
+        // importa para poder volver a empezar.
+        console.error('[whatsappBot] No se pudo avisarle a WhatsApp del cierre de sesión (se sigue igual borrando la sesión local):', e.message);
       }
     }
-  } catch (e) {
-    console.error('[whatsappBot] No se pudo borrar el contenido de la carpeta de sesión (' + sessionDir + '):', e.message);
-    throw new Error('No se pudo borrar la sesión guardada: ' + e.message);
-  }
+    sockActual = null;
+    socketGeneral = null;
+    await authGeneral?.drenar?.();
+    // Se cancela cualquier alerta pendiente/activa sin mandar el correo de
+    // "se recuperó" (esto es un reinicio a mano por el Súper-admin, no una
+    // reconexión real) — el próximo "connection === 'close'"/"'open'" de
+    // verdad ya arma su propio ciclo desde cero.
+    cancelarTemporizadorAlertaWhatsapp();
+    desconectadoDesdeEn = null;
+    estadoConexion = { conectado: false, ultimoQr: null, ultimoError: null, gruposDisponibles: [], ultimoErrorEnvio: null, alertaActiva: false, alertaDesdeEn: null };
 
-  console.log('[whatsappBot] Sesión de WhatsApp olvidada (' + sessionDir + ') — arrancando de nuevo, va a aparecer un QR nuevo para escanear.');
-  iniciarBotWhatsApp().catch(e => console.error('[whatsappBot] Error al reconectar después de olvidar la sesión:', e));
+    // "EBUSY: resource busy or locked, rmdir ..." (15-09-2026, error real
+    // visto en vivo en Railway): WHATSAPP_SESSION_DIR es, en producción, el
+    // punto de MONTAJE del Volumen persistente — se puede borrar (y
+    // recrear) todo lo que hay ADENTRO sin problema, pero el sistema
+    // operativo no deja borrar esa carpeta-montaje en sí (fs.rmSync() de
+    // arriba intentaba borrar el punto de montaje entero, no solo su
+    // contenido). El arreglo: recorrer lo que hay adentro y borrar cada
+    // archivo/subcarpeta uno por uno, dejando la carpeta-montaje intacta —
+    // useMultiFileAuthState() la vuelve a llenar sola con una sesión nueva
+    // en cuanto arranca el bot de nuevo, un par de líneas más abajo.
+    try {
+      if (fs.existsSync(sessionDir)) {
+        for (const nombre of fs.readdirSync(sessionDir)) {
+          if (nombre === 'grupos') continue; // sesiones propias por grupo (whatsappSesionesGrupo.js): no se tocan
+          fs.rmSync(path.join(sessionDir, nombre), { recursive: true, force: true });
+        }
+      }
+    } catch (e) {
+      console.error('[whatsappBot] No se pudo borrar el contenido de la carpeta de sesión (' + sessionDir + '):', e.message);
+      throw new Error('No se pudo borrar la sesión guardada: ' + e.message);
+    }
+
+    if (process.env.WHATSAPP_GENERAL_EN_BD === 'true') await require('./whatsappAuthDb').borrarSesion(db, 'general');
+  } finally {
+    reiniciandoGeneral = false;
+  }
+  await iniciarBotWhatsApp();
 }
 
 module.exports = {
-  iniciarBotWhatsApp,
+  iniciarBotWhatsApp, apagarConexion,
   crearAyudasJugadasChat,
   obtenerEstadoConexion,
   obtenerSockActivo,

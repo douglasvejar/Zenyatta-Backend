@@ -83,7 +83,8 @@ app.use('/api/parley', parleyRoutes); // 🎯 Calculadora Parley — logros auto
 // el resto del servidor — la sábana se sigue pudiendo cargar a mano como
 // siempre.
 // =================================================================
-if (process.env.WHATSAPP_BOT_ACTIVADO === 'true') {
+const whatsappLocal = process.env.WHATSAPP_BOT_ACTIVADO === 'true' && !require('./services/whatsappServicio').remoto();
+if (whatsappLocal) {
   require('./services/whatsappBot').iniciarBotWhatsApp().catch((err) => {
     console.error('[whatsappBot] No se pudo arrancar el bot de WhatsApp (el resto del servidor sigue funcionando normal):', err);
   });
@@ -170,6 +171,7 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 }));
 
 app.use((err, req, res, next) => {
+  if (err.whatsappServicio) return res.status(err.status).json({ error: err.message });
   console.error(err);
   // Registro de errores (07-10-2026, ver services/erroresServidor.js): queda
   // guardado con ruta/grupo/usuario para verlo en el panel sin que nadie lo
@@ -250,7 +252,10 @@ async function apagarLimpio(senal) {
   console.log('[apagado] Recibí ' + senal + ': cierro WhatsApp con calma y suelto el turno antes de salir.');
   const tope = setTimeout(() => process.exit(0), 8000); // nunca quedarse colgado
   try {
-    if (process.env.WHATSAPP_BOT_ACTIVADO === 'true') await require('./services/whatsappSesionesGrupo').apagar();
+    if (whatsappLocal) await Promise.allSettled([
+      require('./services/whatsappSesionesGrupo').apagar(),
+      require('./services/whatsappBot').apagarConexion()
+    ]);
   } catch (e) { console.error('[apagado] Error al cerrar WhatsApp:', e && e.message ? e.message : e); }
   try { servidor.close(); } catch (e) { /* nada */ }
   clearTimeout(tope);

@@ -3,8 +3,10 @@
 // y una base falsa en memoria. Revisa que lo guardado se lea igual (incluidos los Buffer), que se separe por grupo y que se pueda borrar.
 // =================================================================
 const path = require('path');
+const fs = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const baileys = require('@whiskeysockets/baileys');
-const { authEnBaseDeDatos, borrarSesion } = require(path.join(__dirname, '..', 'src', 'services', 'whatsappAuthDb'));
+const { authEnBaseDeDatos, borrarSesion, importarSesionDeArchivos } = require(path.join(__dirname, '..', 'src', 'services', 'whatsappAuthDb'));
 
 let pasaron = 0, fallaron = 0;
 const check = (c, m) => { if (c) { pasaron++; console.log('OK:', m); } else { fallaron++; console.error('FALLÓ:', m); } };
@@ -14,6 +16,11 @@ let lecturasClaves = 0;
 const db = {
   async query(text, params) {
     const sql = text.replace(/\s+/g, ' ').trim();
+    if (sql.startsWith('SELECT 1 FROM whatsapp_sesion_datos')) return { rowCount: Number(filas.has(params[0] + '|creds')) };
+    if (sql.startsWith('INSERT INTO whatsapp_sesion_datos (scope, clave, valor)')) {
+      if (!filas.has(params[0] + '|creds')) params[1].forEach((k, i) => filas.set(params[0] + '|' + k, params[2][i]));
+      return { rows: [] };
+    }
     if (/^SELECT valor FROM whatsapp_sesion_datos WHERE scope = \$1 AND clave = \$2/.test(sql)) { const v = filas.get(params[0] + '|' + params[1]); return { rows: v === undefined ? [] : [{ valor: v }] }; }
     if (/^SELECT clave, valor FROM whatsapp_sesion_datos WHERE scope = \$1 AND clave = ANY\(\$2\)/.test(sql)) { lecturasClaves++; return { rows: params[1].filter(k => filas.has(params[0] + '|' + k)).map(k => ({ clave: k, valor: filas.get(params[0] + '|' + k) })) }; }
     if (/^INSERT INTO whatsapp_sesion_datos \(scope, clave, valor, actualizado_en\) SELECT/.test(sql)) { params[1].forEach((k, i) => filas.set(params[0] + '|' + k, params[2][i])); return { rows: [] }; }
@@ -66,6 +73,25 @@ const db = {
   check(fallo, 'sin la tabla, el error sube para que se use la carpeta de archivos como respaldo');
   await borrarSesion(dbSinTabla, 'g');
   check(true, 'borrar sin tabla no falla');
+
+  const dir = await fs.mkdtemp(path.join(tmpdir(), 'ludox-whatsapp-'));
+  try {
+    const anterior = await baileys.useMultiFileAuthState(dir);
+    await anterior.saveCreds();
+    const idConSeparadores = 'numero:11/clave';
+    await anterior.state.keys.set({ session: { [idConSeparadores]: Buffer.from('clave guardada') } });
+    check(await importarSesionDeArchivos(db, 'general', dir), 'importa la sesión general completa desde archivos');
+    const importada = await authEnBaseDeDatos(db, 'general', baileys);
+    check(importada.state.creds.registrationId === anterior.state.creds.registrationId &&
+      (await importada.state.keys.get('session', [idConSeparadores]))[idConSeparadores].toString() === 'clave guardada',
+      'restaura credenciales y nombres de llave normalizados por Baileys');
+    await importada.state.keys.set({ session: { [idConSeparadores]: null } });
+    check(!(await importarSesionDeArchivos(db, 'general', dir)) &&
+      !(idConSeparadores in await importada.state.keys.get('session', [idConSeparadores])),
+      'un segundo arranque conserva la sesión de PostgreSQL y no resucita llaves borradas');
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
 
   console.log('\n' + pasaron + ' OK, ' + fallaron + ' fallaron.');
   process.exit(fallaron ? 1 : 0);

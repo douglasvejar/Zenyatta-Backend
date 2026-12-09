@@ -1,3 +1,4 @@
+const whatsappServicio = require('../services/whatsappServicio');
 // =================================================================
 // JUGADAS BOT IA (19-11-2026) — pestaña del panel de Hipismo para los grupos que tienen contratado el bot de Corredores.
 // Aquí se ven los planos que arma el bot (las paradas confirmadas en el chat, que esperan la pizarra), con una alerta "FALTA PIZARRA",
@@ -57,15 +58,13 @@ module.exports = function crearRouterBot({ registrarAlerta, hipismoPlanosPapeler
 
   router.use('/conexion', requiereAdministrador);
   router.get('/conexion', asyncHandler(async (req, res) => {
-    const gestor = require('../services/whatsappSesionesGrupo');
-    const { conectado, tieneQr, numero, ultimoError, ultimo, ultimoEvento, requiereNuevoQr } = gestor.estadoPublico(req.grupoId);
+    const { conectado, numero, ultimoError, ultimo, ultimoEvento, requiereNuevoQr, qr } = await whatsappServicio.ejecutar('estadoGrupo', req.grupoId);
     const r = await db.query(
       'SELECT whatsapp_propio_activo, whatsapp_propio_jid, whatsapp_propio_chats, hipismo_chat_en_pausa FROM grupos WHERE id = $1',
       [req.grupoId]
     );
     const fila = r.rows[0];
     const chats = fila.whatsapp_propio_chats || (fila.whatsapp_propio_jid ? [fila.whatsapp_propio_jid] : []);
-    const qr = tieneQr && gestor.obtenerQr(req.grupoId);
     res.set('Cache-Control', 'no-store');
     res.json({
       conectado, numero, ultimoError, ultimo, ultimoEvento, requiereNuevoQr, vinculando: !!fila.whatsapp_propio_activo && !conectado,
@@ -80,8 +79,8 @@ module.exports = function crearRouterBot({ registrarAlerta, hipismoPlanosPapeler
       new Date(fecha + 'T00:00:00Z').toJSON()?.slice(0, 10) !== fecha) {
       return res.status(400).json({ error: 'Elige una fecha válida.' });
     }
-    const gestor = require('../services/whatsappSesionesGrupo');
-    const chats = Object.fromEntries(gestor.estadoPublico(req.grupoId).grupos.map(g => [g.jid, g.nombre]));
+    const estado = await whatsappServicio.ejecutar('estadoGrupo', req.grupoId);
+    const chats = Object.fromEntries(estado.grupos.map(g => [g.jid, g.nombre]));
     const r = await db.query(
       `SELECT chat_jid, hipodromo, carrera, enviado_en, recibido_en, autor, texto, decision
        FROM hipismo_chat_bitacora WHERE grupo_id = $1 AND fecha = $2
@@ -94,8 +93,7 @@ module.exports = function crearRouterBot({ registrarAlerta, hipismoPlanosPapeler
   }));
 
   router.post('/conexion/iniciar', asyncHandler(async (req, res) => {
-    const gestor = require('../services/whatsappSesionesGrupo');
-    if (gestor.estaConectada(req.grupoId)) return res.json({ ok: true });
+    if ((await whatsappServicio.ejecutar('estadoGrupo', req.grupoId)).conectado) return res.json({ ok: true });
     const r = await db.query(
       `UPDATE grupos SET whatsapp_propio_activo = true,
          whatsapp_propio_chats = COALESCE(whatsapp_propio_chats, array_remove(ARRAY[whatsapp_propio_jid], NULL))
@@ -103,7 +101,7 @@ module.exports = function crearRouterBot({ registrarAlerta, hipismoPlanosPapeler
       [req.grupoId]
     );
     if (!r.rowCount) return res.status(403).json({ error: 'Súper-admin debe habilitar Bot IA para este grupo.' });
-    await gestor.iniciarSesion(req.grupoId);
+    await whatsappServicio.ejecutar('iniciarGrupo', req.grupoId);
     res.json({ ok: true });
   }));
 
@@ -113,7 +111,7 @@ module.exports = function crearRouterBot({ registrarAlerta, hipismoPlanosPapeler
       [req.grupoId]
     );
     if (!r.rows.length) return res.status(409).json({ error: 'Primero debes vincular WhatsApp desde el portal.' });
-    await require('../services/whatsappSesionesGrupo').reconectarSesion(req.grupoId);
+    await whatsappServicio.ejecutar('reconectarGrupo', req.grupoId);
     res.json({ ok: true });
   }));
 

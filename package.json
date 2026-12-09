@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node src/server.js",
+    "start:whatsapp": "node src/whatsapp-worker.js",
     "start:portada": "node src/portada-estatica.js",
     "dev": "node --watch src/server.js",
     "test": "node test/test_logica.js"
