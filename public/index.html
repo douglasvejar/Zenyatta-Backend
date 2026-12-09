@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="application-name" content="LudoxApp">
-<meta name="theme-color" content="#0a0e20">
+<meta name="theme-color" content="#080d19">
 <title>Ludox | Plataforma de gestión para Hipismo y Deportes</title>
 <link rel="icon" href="img/logo-ludox.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -797,6 +797,7 @@
     .asistente-sugerencias button, .asistente-canales :is(button, a) { min-height: 44px; }
   }
 </style>
+<link rel="stylesheet" href="inicio-nuevo.css">
 <script src="navidad.js"></script>
 </head>
 <body>
@@ -838,35 +839,37 @@
         <a class="navbar-acceso navbar-acceso-grupo" id="btnEntrar" href="grupo.html">Iniciar sesión</a>
         <a class="navbar-acceso" id="btnSuperadmin" href="superadmin.html?ingreso=portal">Entrar a Súper-admin</a>
       </div>
-      <button type="button" class="navbar-toggle" id="navbarToggle" aria-label="Abrir menú">☰</button>
+      <button type="button" class="navbar-toggle" id="navbarToggle" aria-label="Abrir menú" aria-expanded="false" aria-controls="navbarLinks">☰</button>
     </div>
   </nav>
 
   <main class="portal">
     <section class="inicio-presentacion" aria-labelledby="tituloInicio">
+      <picture class="inicio-retrato">
+        <img src="img/ludox-portada-robot.jpg" alt="LudoXbot, el robot de inteligencia artificial de Ludox" width="1536" height="1024" fetchpriority="high">
+      </picture>
       <div class="inicio-matrix" aria-hidden="true"></div>
       <div class="inicio-intro">
-        <h1 id="tituloInicio">Programa contable de <span>Hipismo y Deportes</span></h1>
-        <p>Para grupos y oficinas, con un robot con IA para WhatsApp. Gestiona planos, sábanas, resultados y saldos de clientes en un solo panel.</p>
+        <h1 id="tituloInicio">El sistema contable de <span>Hipismo y Deportes.</span></h1>
+        <p>Para grupos y oficinas, con un robot de IA para WhatsApp. Gestiona planos, sábanas, resultados y saldos en un solo lugar.</p>
         <div class="botonera">
           <button type="button" class="btn-portal btn-entrar" data-demo-producto="">Solicitar demo</button>
-          <a class="btn-portal btn-secundario" href="precios.html">Ver planes y precios</a>
+          <a class="btn-portal btn-secundario" href="#demostracion">Ver Ludox por dentro</a>
         </div>
-        <nav class="inicio-modulos-atajos" aria-label="Explorar productos">
-          <a class="inicio-ruta" href="producto-hipico.html">Explorar Hipismo <span aria-hidden="true">↗</span></a>
-          <a class="inicio-ruta" href="producto-deportes.html">Explorar Deportes <span aria-hidden="true">↗</span></a>
-        </nav>
-      </div>
-      <div class="inicio-rutas">
-        <figure class="inicio-captura-principal">
-          <figcaption>Ludox Hipismo · Carga de planos</figcaption>
-          <img src="img/inicio-hipismo.jpg" alt="Panel de Ludox Hipismo con un plano de ejemplo y la pizarra de llegada" width="900" height="512">
-        </figure>
       </div>
     </section>
 
-    <section class="inicio-demostracion" aria-labelledby="tituloDemostracion">
-      <h2 class="inicio-seccion-titulo" id="tituloDemostracion">Mira Ludox por dentro</h2>
+    <nav class="inicio-destinos" aria-label="Explorar Ludox">
+      <a href="producto-hipico.html"><strong>Hipismo</strong><span>Planos y llegadas</span><b aria-hidden="true">↗</b></a>
+      <a href="producto-deportes.html"><strong>Deportes</strong><span>Sábanas y resultados</span><b aria-hidden="true">↗</b></a>
+      <a href="#robot"><strong>LudoXbot</strong><span>Automatización en WhatsApp</span><b aria-hidden="true">↘</b></a>
+    </nav>
+
+    <section class="inicio-demostracion" id="demostracion" aria-labelledby="tituloDemostracion">
+      <div class="inicio-cabecera-seccion">
+        <h2 class="inicio-seccion-titulo" id="tituloDemostracion">Del chat al panel.</h2>
+        <p>Explora cómo se ven los planos de Hipismo y los tickets de Deportes en Ludox.</p>
+      </div>
       <div class="inicio-visual">
         <div class="inicio-selector" role="group" aria-label="Explorar los módulos">
           <button type="button" data-vista-inicio="previewHipismo" aria-controls="previewHipismo" aria-pressed="true">Hipismo Grupos</button>
@@ -883,9 +886,9 @@
       </div>
     </section>
 
-    <section class="inicio-bot" aria-labelledby="tituloBotInicio">
+    <section class="inicio-bot" id="robot" aria-labelledby="tituloBotInicio">
       <div>
-        <h2 id="tituloBotInicio">LudoXbot2.0 para Hipismo</h2>
+        <h2 id="tituloBotInicio">Tu robot en WhatsApp.</h2>
         <p>El bot con IA de Ludox trabaja en tus grupos autorizados de WhatsApp. Interpreta las paradas, confirma las jugadas según las reglas del grupo y comparte el plano de la carrera.</p>
         <div class="botonera">
           <a class="btn-portal inicio-demo" href="producto-hipico-ia.html#probar-bot">Ver el bot en WhatsApp →</a>
@@ -999,6 +1002,7 @@ Total Jugadas: 4
     </section>
 
     <div class="botonera inicio-utilidades">
+      <a class="btn-portal btn-secundario" href="precios.html">Ver planes y precios</a>
       <button type="button" class="btn-portal btn-secundario" id="btnContacto">Contacto</button>
     </div>
   </main>
@@ -1054,6 +1058,19 @@ Total Jugadas: 4
   </div>
 
 <script>
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const revelar = new IntersectionObserver(entradas => {
+    for (const entrada of entradas) {
+      if (!entrada.isIntersecting) continue;
+      entrada.target.classList.add('inicio-revelado');
+      revelar.unobserve(entrada.target);
+    }
+  }, { threshold: .15 });
+  document.querySelectorAll('.inicio-destinos, .inicio-cabecera-seccion, .inicio-bot, .inicio-seccion-titulo').forEach(
+    seccion => revelar.observe(seccion)
+  );
+}
+
 document.querySelectorAll('[data-galeria]').forEach(galeria => {
   const capturas = [...galeria.querySelectorAll('[data-captura]')];
   const controles = galeria.querySelector('.inicio-galeria-controles');
@@ -1083,7 +1100,7 @@ vistasInicio.forEach(boton => boton.addEventListener('click', evento => {
 }));
 
 if (window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
-  const panelLuz = document.querySelector('.inicio-rutas');
+  const panelLuz = document.querySelector('.inicio-presentacion');
   let cuadroLuz = 0;
   panelLuz.addEventListener('pointermove', evento => {
     cancelAnimationFrame(cuadroLuz);
@@ -1232,9 +1249,14 @@ document.addEventListener('click', (e) => {
 });
 
 const navbarLinks = document.getElementById('navbarLinks');
-function cerrarMenuMovil() { navbarLinks.classList.remove('movil-abierto'); }
-document.getElementById('navbarToggle').addEventListener('click', () => {
-  navbarLinks.classList.toggle('movil-abierto');
+const navbarToggle = document.getElementById('navbarToggle');
+function cerrarMenuMovil() {
+  navbarLinks.classList.remove('movil-abierto');
+  navbarToggle.setAttribute('aria-expanded', 'false');
+}
+navbarToggle.addEventListener('click', () => {
+  const abierto = navbarLinks.classList.toggle('movil-abierto');
+  navbarToggle.setAttribute('aria-expanded', String(abierto));
 });
 </script>
 <button type="button" class="asistente-lanzador" id="abrirAsistenteLudox" aria-controls="asistenteLudox" aria-expanded="false">
