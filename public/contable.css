@@ -48,5 +48,8 @@
 @media (max-width: 640px) {
   .ct-grupos-lista li { grid-template-columns:minmax(0,1fr) auto; }
   .ct-grupos-lista li span { grid-row:2; }
-  .ct-grupos-lista li button { grid-column:2; grid-row:1 / span 2; }
+  .ct-grupos-lista li details { grid-column:1 / -1; grid-row:3; }
 }
+
+.ct-grupos-lista details form { display:grid; gap:8px; margin-top:8px; }
+.ct-grupos-lista details label { display:grid; gap:4px; }

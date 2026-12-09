@@ -1,13 +1,11 @@
 (() => {
   const panel = document.getElementById('vistaContable');
-  const delegado = panel.hasAttribute('data-delegado');
-  const cuentaPropia = delegado && !new URLSearchParams(location.search).has('empleado');
+  const cuentaPropia = !new URLSearchParams(location.search).has('empleado');
   const claveLocal = 'ludox_contable_sesion';
-  const base = cuentaPropia ? '/api/contable-cuenta' : delegado ? '/api/contable' : '/api/superadmin/contable';
+  const base = cuentaPropia ? '/api/contable-cuenta' : '/api/contable';
   const acceso = panel.querySelector('[data-login]');
   const cerrarSesion = panel.querySelector('[data-salir]');
   async function solicitar(ruta, opciones = {}) {
-    if (!delegado) return apiSuperadmin(ruta, opciones);
     const respuesta = await fetch(ruta, {
       ...opciones,
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((cuentaPropia ? sessionStorage.getItem(claveLocal) : localStorage.getItem('zenyatta_token')) || '') }
@@ -70,18 +68,6 @@
     const datos = await solicitar(base);
     catalogo.innerHTML = `<div class="ct-tools" ${cuentaPropia ? 'hidden' : ''}><label>Contabilidad
       <select data-libro>${opcion('', 'Selecciona una contabilidad')}${datos.libros.map(l => opcion(l.id, l.nombre + (l.grupo ? ' · ' + l.grupo : ''))).join('')}</select></label></div>
-      ${datos.delegado ? '' : `<details class="ct-block" ${datos.libros.length ? '' : 'open'}><summary>Nueva contabilidad</summary>
-        <form data-crear class="ct-form">
-          <label>Nombre <input name="nombre" maxlength="100" required placeholder="Contable Lusho"></label>
-          <label>Usuario <input name="usuario" maxlength="80" minlength="3" autocomplete="off" required></label>
-          <label>Clave <input name="clave" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
-          <label>Grupo de origen <select name="grupoId">${opcion('', 'Sin grupo · Importación manual')}${datos.grupos.map(g => opcion(g.id, g.nombre)).join('')}</select></label>
-          <label>Inicio del registro <input name="inicio" type="date" max="${datos.hoy}" required></label>
-          <label>Moneda <select name="moneda"><option>USD</option><option>BS</option></select></label>
-          ${boton('Crear contabilidad')}
-        </form>
-        <p class="ct-muted">Elige el primer día de la semana que quieres importar. La moneda debe coincidir con la del Balance General de origen.</p>
-      </details>`}
       ${datos.delegado && !datos.libros.length ? '<p>Pídele a Súper-admin que te autorice en una contabilidad de tu grupo.</p>' : ''}`;
     if (cuentaPropia) {
       id = datos.libros[0].id;
@@ -101,8 +87,6 @@
     const solicitud = ++revision;
     const datos = await solicitar(base + '/' + id);
     if (solicitud !== revision || catalogo.querySelector('[data-libro]').value !== id) return;
-    if (!delegado) datos.accesos = await solicitar(base + '/' + id + '/accesos');
-    if (solicitud !== revision || catalogo.querySelector('[data-libro]').value !== id) return;
     estado = datos;
     estado.filtros = filtros || { cliente: '', desde: datos.hoy.slice(0, 4) + '-01-01', hasta: datos.hoy };
     previa = importacionRevision = null;
@@ -112,26 +96,26 @@
   function renderLibro() {
     origenImportacion = 'lista';
     const { libro, cuentas, movimientos, filtros, hoy } = estado;
+    if (!libro.inicio) {
+      contenido.innerHTML = `
+        <h2>${esc(libro.nombre)}</h2>
+        <h3>Configurar cuenta Contable</h3>
+        <form data-configuracion class="ct-form">
+          <label>Origen de los cierres <select name="origen"><option value="manual">Excel, lista o foto</option>
+            <option value="grupo">Balance General de un grupo Ludox</option></select></label>
+          <label data-origen-grupo hidden>Correo del administrador del grupo <input name="email" type="email" autocomplete="off"></label>
+          <label data-origen-grupo hidden>Clave del grupo de origen <input type="password" name="password" autocomplete="off"></label>
+          <label>Inicio del registro <input name="inicio" type="date" max="${hoy}" required></label>
+          <label>Moneda <select name="moneda"><option>USD</option><option>BS</option></select></label>
+          ${boton('Guardar configuración')}
+        </form>`;
+      return;
+    }
     const clientes = [...new Set(cuentas.map(c => c.cliente))].sort((a, b) => a.localeCompare(b, 'es'));
     const pendientes = cuentas.filter(c => c.saldo);
     const listaClientes = clientes.map(c => opcion(c, c)).join('');
     contenido.innerHTML = `
       <div class="ct-block"><h2>${esc(libro.nombre)}</h2><p class="ct-muted">${libro.grupo ? 'Origen · Balance General de ' + esc(libro.grupo) : 'Importación manual'} · ${esc(libro.moneda)}</p>
-      ${delegado ? '' : `<details class="ct-block"><summary>Usuario y clave de Contable</summary>
-        <form data-credenciales class="ct-form">
-          <label>Usuario <input name="usuario" value="${esc(libro.usuario)}" maxlength="80" minlength="3" autocomplete="off" required></label>
-          <label>${libro.usuario ? 'Nueva clave (opcional)' : 'Clave'} <input name="clave" type="password" minlength="8" maxlength="72" autocomplete="new-password" ${libro.usuario ? '' : 'required'}></label>
-          ${boton('Guardar credenciales')}
-        </form><p><a href="/contable.html">Abrir el acceso de Contable</a></p>
-      </details><details class="ct-block"><summary>Acceso de empleados</summary>
-        ${estado.accesos.length ? `<form data-acceso class="ct-form">
-          <label>Empleado <select name="empleadoId" required>${opcion('', 'Selecciona un empleado')}
-            ${estado.accesos.filter(e => e.activo || e.autorizado).map(e => opcion(e.id, e.nombre + ' · ' + e.email + (e.autorizado ? ' · Autorizado' : ''))).join('')}</select></label>
-          <label>Acción <select name="autorizado"><option value="si">Autorizar</option><option value="no">Revocar</option></select></label>
-          ${boton('Guardar acceso')}
-        </form><p class="ct-muted">Entrada para empleados autorizados · <a href="/contable.html?empleado=1">Abrir Contable</a></p>`
-        : '<p class="ct-muted">El grupo todavía no tiene empleados registrados.</p>'}
-      </details>`}
       ${libro.grupo ? `<form data-previa class="ct-form"><label>Fecha dentro de la semana <input type="date" name="fecha" min="${esc(libro.inicio)}" max="${hoy}" required></label>
         ${boton('Revisar cierre')}</form>` : ''}
       <details class="ct-block" ${libro.grupo ? '' : 'open'}>
@@ -382,23 +366,27 @@
         f.reset();
         await cargarCatalogo();
       });
-    } else if (f.matches('[data-credenciales]')) {
+    } else if (f.matches('[data-configuracion]')) {
       operar(async () => {
-        await solicitar(base + '/' + estado.libro.id + '/credenciales', {
-          method: 'PUT', body: JSON.stringify(datos)
+        const { inicio, moneda } = datos;
+        let tokenGrupo;
+        if (datos.origen === 'grupo') {
+          const respuesta = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: datos.email, password: datos.password })
+          });
+          const accesoGrupo = await respuesta.json();
+          if (!respuesta.ok || accesoGrupo.grupo?.rol !== 'administrador') {
+            throw new Error(accesoGrupo.error || 'Usa el acceso del administrador del grupo de origen.');
+          }
+          tokenGrupo = accesoGrupo.token;
+        }
+        await solicitar(base + '/' + estado.libro.id + '/configuracion', {
+          method: 'PUT', body: JSON.stringify({ inicio, moneda, tokenGrupo })
         });
-        await abrirLibro(estado.libro.id, estado.filtros);
-      }, 'Credenciales guardadas.');
-    } else if (f.matches('[data-crear]')) {
-      operar(async () => cargarCatalogo((await post('', datos)).id), 'Contabilidad creada.');
-    } else if (f.matches('[data-acceso]')) {
-      operar(async () => {
-        await solicitar(base + '/' + estado.libro.id + '/accesos', {
-          method: 'PUT', body: JSON.stringify({ empleadoId: datos.empleadoId, autorizado: datos.autorizado === 'si' })
-        });
-        await abrirLibro(estado.libro.id, estado.filtros);
-        contenido.querySelector('details')?.setAttribute('open', '');
-      }, 'Acceso actualizado.');
+        await abrirLibro(estado.libro.id);
+      }, 'Configuración guardada.');
     } else if (f.matches('[data-previa]')) {
       operar(async () => {
         previa = importacionRevision = null;
@@ -445,6 +433,13 @@
     }
   });
   panel.addEventListener('change', event => {
+    if (event.target.matches('[data-configuracion] [name=origen]')) {
+      const visible = event.target.value === 'grupo';
+      for (const campo of contenido.querySelectorAll('[data-origen-grupo]')) {
+        campo.hidden = !visible;
+        campo.querySelector('input').required = visible;
+      }
+    }
     if (event.target.matches('[data-excel-entrada], [data-foto]')) {
       const archivo = event.target.files[0];
       const origen = event.target.matches('[data-foto]') ? 'foto' : 'excel';
@@ -485,5 +480,5 @@
   });
   window.cargarContable = id => operar(() => cargarCatalogo(id || estado?.libro.id));
   if (cuentaPropia && !sessionStorage.getItem(claveLocal)) mostrarAcceso();
-  else if (delegado) window.cargarContable();
+  else window.cargarContable();
 })();

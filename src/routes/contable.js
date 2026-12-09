@@ -102,6 +102,7 @@ async function buscarLibro(tx, id, bloquear = false) {
 }
 
 async function libroAutorizado(tx, req, bloquear = false) {
+  exigir(req.libroContableId || req.grupoId, 'Usa el portal de Contable para abrir esta cuenta.', 403);
   exigir(!req.libroContableId || req.libroContableId === req.params.id, 'Contabilidad no encontrada.', 404);
   const libro = await buscarLibro(tx, req.params.id, bloquear);
   if (!req.grupoId) return libro;
@@ -147,31 +148,52 @@ router.get('/', ruta(async (req, res) => {
        WHERE l.grupo_id = $1 AND a.empleado_id = $2 ORDER BY l.nombre`, [req.grupoId, req.empleadoId || null]);
     return res.json({ libros: rows, grupos: [], hoy: hoy(), delegado: true });
   }
-  const [libros, grupos] = await Promise.all([
-    db.query(`SELECT l.id, l.nombre, l.moneda, g.nombre AS grupo
-                FROM contable_libros l LEFT JOIN grupos g ON g.id = l.grupo_id ORDER BY l.nombre`),
-    db.query(`SELECT id, nombre FROM grupos
-               WHERE modulo_hipismo_habilitado OR modulo_hipismo_oficinas_habilitado ORDER BY nombre`)
-  ]);
-  res.json({ libros: libros.rows, grupos: grupos.rows, hoy: hoy() });
+  const { rows } = await db.query(
+    'SELECT id, nombre, usuario FROM contable_libros ORDER BY nombre');
+  res.json({ libros: rows });
 }));
 
 router.post('/', ruta(async (req, res) => {
   exigir(!req.grupoId && !req.libroContableId, 'Solo Súper-admin puede crear contabilidades.', 403);
-  const { grupoId, inicio, moneda } = req.body || {};
-  const nombre = texto(req.body.nombre, 100);
-  exigir(nombre && (!grupoId || typeof grupoId === 'string' && uuid.test(grupoId)) && esFecha(inicio) && inicio <= hoy() &&
-    ['USD', 'BS'].includes(moneda), 'Completa el nombre, la fecha de inicio y la moneda.');
-  const { usuario, clave } = credenciales(req.body, true);
+  const nombre = texto(req.body?.nombre, 100);
+  exigir(nombre, 'Completa el nombre del grupo Contable.');
+  const { usuario, clave } = credenciales(req.body || {}, true);
   const hash = await bcrypt.hash(clave, 12);
   const { rows } = await db.query(
-    `INSERT INTO contable_libros (nombre, grupo_id, inicio, moneda, usuario, clave_hash)
-     SELECT $1, $2::uuid, $3, $4, $5, $6
-      WHERE $2::uuid IS NULL OR EXISTS (SELECT 1 FROM grupos WHERE id = $2
-        AND (modulo_hipismo_habilitado OR modulo_hipismo_oficinas_habilitado))
-     ON CONFLICT DO NOTHING RETURNING id`, [nombre, grupoId || null, inicio, moneda, usuario, hash]);
-  exigir(rows.length, 'El nombre o el usuario ya existe, o el grupo de origen no está disponible.', 409);
+    `INSERT INTO contable_libros (nombre, usuario, clave_hash) VALUES ($1, $2, $3)
+     ON CONFLICT DO NOTHING RETURNING id`, [nombre, usuario, hash]);
+  exigir(rows.length, 'El nombre o el usuario ya existe.', 409);
   res.status(201).json(rows[0]);
+}));
+
+router.put('/:id/configuracion', ruta(async (req, res) => {
+  exigir(req.libroContableId === req.params.id, 'Inicia sesión en esta cuenta Contable.', 403);
+  const { inicio, moneda, tokenGrupo } = req.body || {};
+  exigir(esFecha(inicio) && inicio <= hoy() && ['USD', 'BS'].includes(moneda), 'Indica el inicio del registro y la moneda.');
+  let grupoId = null;
+  if (tokenGrupo) {
+    let sesion;
+    try {
+      sesion = jwt.verify(tokenGrupo, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    } catch {
+      exigir(false, 'La sesión del grupo de origen expiró. Vuelve a identificarte.', 401);
+    }
+    exigir(sesion && !sesion.empleadoId && uuid.test(sesion.grupoId || ''), 'Usa el acceso de administrador del grupo de origen.', 403);
+    grupoId = sesion.grupoId;
+  }
+  await db.transaccion(async tx => {
+    const libro = await libroAutorizado(tx, req, true);
+    exigir(!libro.inicio, 'La cuenta ya está configurada.', 409);
+    if (grupoId) {
+      const { rows } = await tx.query(
+        `SELECT id FROM grupos WHERE id = $1 AND activo
+          AND (modulo_hipismo_habilitado OR modulo_hipismo_oficinas_habilitado)`, [grupoId]);
+      exigir(rows.length, 'El grupo de origen debe estar activo y tener Hipismo habilitado.');
+    }
+    await tx.query('UPDATE contable_libros SET inicio = $2, moneda = $3, grupo_id = $4 WHERE id = $1',
+      [libro.id, inicio, moneda, grupoId]);
+  });
+  res.json({ configurado: true });
 }));
 
 router.get('/:id', ruta(async (req, res) => {
@@ -188,6 +210,7 @@ router.get('/:id', ruta(async (req, res) => {
 
 router.get('/:id/previa', ruta(async (req, res) => {
   const libro = await libroAutorizado(db, req);
+  exigir(libro.inicio, 'Configura esta cuenta en el portal de Contable.');
   exigir(libro.grupo_id, 'Esta contabilidad usa importación manual.');
   const previa = await calcularCierre(libro, req.query.fecha);
   const anterior = (await leerCierres(db, libro.id)).find(cierre => cierre.desde === previa.desde);
@@ -207,6 +230,7 @@ router.post('/:id/importar/datos', ruta(async (req, res) => {
 
 router.post('/:id/importar/previa', ruta(async (req, res) => {
   const libro = await libroAutorizado(db, req);
+  exigir(libro.inicio, 'Configura esta cuenta en el portal de Contable.');
   const previa = calcularManual(libro, req.body);
   const anterior = (await leerCierres(db, libro.id)).find(cierre => cierre.desde === previa.desde);
   res.json({ ...previa, anterior: anterior || null });
@@ -214,6 +238,7 @@ router.post('/:id/importar/previa', ruta(async (req, res) => {
 
 router.post('/:id/cierres', ruta(async (req, res) => {
   const libro = await libroAutorizado(db, req);
+  exigir(libro.inicio, 'Configura esta cuenta en el portal de Contable.');
   if (!req.body.importacion) exigir(libro.grupo_id, 'Esta contabilidad usa importación manual.');
   const cierre = req.body.importacion ? calcularManual(libro, req.body.importacion) : await calcularCierre(libro, req.body.fecha);
   exigir(cierre.huella === req.body.huella, 'El balance cambió. Vuelve a revisar la vista previa.', 409);
@@ -249,6 +274,7 @@ router.post('/:id/movimientos', ruta(async (req, res) => {
   exigir(['cobro', 'pago', 'inicial', 'compensacion', 'reversion'].includes(tipo), 'Elige un tipo de movimiento.');
   await db.transaccion(async tx => {
     const libro = await libroAutorizado(tx, req, true);
+    exigir(libro.inicio, 'Configura esta cuenta en el portal de Contable.');
     const movimientos = await leerMovimientos(tx, libro.id);
     if (movimientos.some(m => m.id === id)) return;
     async function guardar(movId, periodo, nombre, clase, valor, reverso = null, lote = null) {
