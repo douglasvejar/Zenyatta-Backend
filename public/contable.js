@@ -483,7 +483,7 @@
     }
     if (event.target.matches('[data-excel]')) operar(exportar);
   });
-  window.cargarContable = () => operar(() => cargarCatalogo(estado?.libro.id));
+  window.cargarContable = id => operar(() => cargarCatalogo(id || estado?.libro.id));
   if (cuentaPropia && !sessionStorage.getItem(claveLocal)) mostrarAcceso();
   else if (delegado) window.cargarContable();
 })();

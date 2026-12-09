@@ -1055,6 +1055,12 @@
 
     <div class="box-nuevo-grupo" id="boxNuevoGrupo" style="display:none;">
       <h2>Crear Grupo nuevo</h2>
+      <label for="nuevoTipoGrupo">Tipo de grupo</label>
+      <select id="nuevoTipoGrupo" onchange="seleccionarTipoGrupoNuevo()">
+        <option value="operativo">Hipismo o Deportes</option>
+        <option value="contable">Contable</option>
+      </select>
+      <div id="nuevoGrupoOperativo">
       <div class="inputs-inline">
         <div>
           <label>Nombre del negocio</label>
@@ -1084,6 +1090,22 @@
       <div id="formError"></div>
       <div id="formOk"></div>
       <small style="display:block; margin-top:6px; color:var(--text-dim);">El Grupo nuevo queda <strong>inactivo</strong> por defecto — actívalo desde la tabla de abajo cuando ya hayas arreglado el cobro con ese cliente.</small>
+      </div>
+      <form id="nuevoGrupoContable" hidden onsubmit="crearGrupoContable(event)">
+        <div class="inputs-inline">
+          <label>Nombre del grupo <input name="nombre" placeholder="Ej: Contable Lusho" maxlength="100" required></label>
+          <label>Usuario <input name="usuario" autocomplete="off" minlength="3" maxlength="80" required></label>
+          <label>Contraseña <input type="password" name="clave" autocomplete="new-password" minlength="8" maxlength="72" required></label>
+          <label>Grupo de origen
+            <select name="grupoId"><option value="">Sin grupo · Importación manual</option></select>
+          </label>
+          <label>Inicio del registro <input type="date" name="inicio" required></label>
+          <label>Moneda <select name="moneda"><option>USD</option><option>BS</option></select></label>
+          <button type="submit">Crear grupo Contable</button>
+        </div>
+        <p>El grupo tendrá acceso propio al <a href="/contable.html">portal de Contable</a>.</p>
+        <p id="nuevoContableEstado" role="status"></p>
+      </form>
     </div>
 
     <div class="sa-barra-filtros">
@@ -1108,6 +1130,10 @@
       <tbody></tbody>
     </table>
     <div id="vacioGrupos" style="display:none;">Todavía no hay ningún Grupo creado.</div>
+    <section class="sa-panel" aria-labelledby="tituloGruposContables">
+      <h2 id="tituloGruposContables">Grupos Contables</h2>
+      <div id="listaGruposContables" aria-live="polite"></div>
+    </section>
 
     <!-- ============================================================= -->
     <!-- DICCIONARIO GLOBAL DE EQUIPOS: apodos que valen para TODOS los -->
@@ -2255,7 +2281,7 @@ function descartarBannerWhatsappCaido() {
 // =================================================================
 const SA_BOTON_DE_SECCION = { contable: 'btnVerContable', inicio: 'btnVerInicio', grupos: 'btnVerGrupos', puestaenmarcha: 'btnVerPuestaEnMarcha', pagos: 'btnVerPagos', alertas: 'btnVerAlertas', contacto: 'btnVerMensajesContacto', whatsappqr: 'btnVerWhatsappQr' };
 const SA_VISTA_DE_SECCION = { contable: 'vistaContable', inicio: 'vistaInicio', grupos: 'vistaGrupos', alertas: 'vistaAlertasSuperadmin', contacto: 'vistaMensajesContacto', pagos: 'vistaPagosSuperadmin', whatsappqr: 'vistaWhatsappQr', puestaenmarcha: 'vistaPuestaEnMarchaSuperadmin' };
-function mostrarSeccionSuperadmin(nombre) {
+function mostrarSeccionSuperadmin(nombre, contableId) {
   // 13-10-2026 (rediseño): menú lateral + "Panel general". Cada sección sigue siendo el mismo contenedor de siempre.
   Object.keys(SA_VISTA_DE_SECCION).forEach(function (k) {
     const el = document.getElementById(SA_VISTA_DE_SECCION[k]);
@@ -2266,7 +2292,8 @@ function mostrarSeccionSuperadmin(nombre) {
     if (b) { b.classList.toggle('activo', k === nombre); if (k === nombre) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   });
   try { window.scrollTo(0, 0); } catch (e) { /* no crítico */ }
-  if (nombre === 'contable') cargarContable();
+  if (nombre === 'contable') cargarContable(contableId);
+  if (nombre === 'grupos') cargarGruposContables();
   if (nombre === 'inicio') {
     cargarInicioSuperadmin();
   }
@@ -2923,7 +2950,7 @@ function alternarCrearGrupo() {
   const abrir = box.style.display === 'none';
   box.style.display = abrir ? 'block' : 'none';
   document.getElementById('btnNuevoGrupo').textContent = abrir ? 'Cerrar' : 'Nuevo grupo';
-  if (abrir) { const i = document.getElementById('nuevoNombre'); if (i) i.focus(); }
+  if (abrir) seleccionarTipoGrupoNuevo();
 }
 
 // =================================================================
@@ -3165,6 +3192,82 @@ async function fxGuardarDetalle() {
   } catch (e) {
     est.style.color = '#dc2626';
     est.textContent = '⚠️ ' + e.message;
+  }
+}
+
+async function cargarGruposContables() {
+  const lista = document.getElementById('listaGruposContables');
+  const form = document.getElementById('nuevoGrupoContable');
+  try {
+    const { libros, grupos, hoy } = await apiSuperadmin('/api/superadmin/contable');
+    const origen = form.elements.grupoId;
+    const seleccionado = origen.value;
+    origen.replaceChildren(new Option('Sin grupo · Importación manual', ''),
+      ...grupos.map(grupo => new Option(grupo.nombre, grupo.id)));
+    if (grupos.some(grupo => grupo.id === seleccionado)) origen.value = seleccionado;
+    form.elements.inicio.max = hoy;
+    lista.replaceChildren();
+    if (!libros.length) {
+      lista.textContent = 'Todavía no hay grupos Contables.';
+      return true;
+    }
+    const tabla = document.createElement('ul');
+    tabla.className = 'ct-grupos-lista';
+    for (const libro of libros) {
+      const fila = document.createElement('li');
+      const nombre = document.createElement('strong');
+      nombre.textContent = libro.nombre;
+      const detalle = document.createElement('span');
+      detalle.textContent = (libro.grupo || 'Importación manual') + ' · ' + libro.moneda;
+      const abrir = document.createElement('button');
+      abrir.type = 'button';
+      abrir.className = 'btn-chico';
+      abrir.textContent = 'Abrir';
+      abrir.setAttribute('aria-label', 'Abrir ' + libro.nombre);
+      abrir.addEventListener('click', () => mostrarSeccionSuperadmin('contable', libro.id));
+      fila.append(nombre, detalle, abrir);
+      tabla.append(fila);
+    }
+    lista.append(tabla);
+    return true;
+  } catch (error) {
+    lista.textContent = 'No se pudieron consultar los grupos Contables: ' + error.message;
+    return false;
+  }
+}
+
+function seleccionarTipoGrupoNuevo() {
+  const esContable = document.getElementById('nuevoTipoGrupo').value === 'contable';
+  const form = document.getElementById('nuevoGrupoContable');
+  document.getElementById('nuevoGrupoOperativo').hidden = esContable;
+  form.hidden = !esContable;
+  if (esContable) {
+    cargarGruposContables();
+    form.elements.nombre.focus();
+  } else {
+    document.getElementById('nuevoNombre').focus();
+  }
+}
+
+async function crearGrupoContable(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const boton = form.querySelector('button[type="submit"]');
+  const estado = document.getElementById('nuevoContableEstado');
+  if (boton.disabled) return;
+  boton.disabled = true;
+  estado.textContent = 'Creando grupo Contable…';
+  try {
+    const { id } = await apiSuperadmin('/api/superadmin/contable', {
+      method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form)))
+    });
+    form.reset();
+    estado.textContent = 'Grupo Contable creado.';
+    mostrarSeccionSuperadmin('contable', id);
+  } catch (error) {
+    estado.textContent = error.message;
+  } finally {
+    boton.disabled = false;
   }
 }
 

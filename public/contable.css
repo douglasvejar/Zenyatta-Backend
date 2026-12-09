@@ -38,3 +38,15 @@
 #vistaContable .ct-lista { flex-basis:100%; }
 #vistaContable textarea { min-width:0; padding:8px 10px; border:1px solid #9ba9bf; border-radius:8px; resize:vertical; font:inherit; }
 #vistaContable [data-importar-aviso] pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+
+#nuevoTipoGrupo { display:block; margin:6px 0 16px; }
+#nuevoGrupoContable[hidden], #nuevoGrupoOperativo[hidden] { display:none; }
+#nuevoGrupoContable .inputs-inline { align-items:end; }
+#nuevoGrupoContable .inputs-inline label { display:grid; gap:5px; }
+.ct-grupos-lista { margin:0; padding:0; list-style:none; }
+.ct-grupos-lista li { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #dce3ee; overflow-wrap:anywhere; }
+@media (max-width: 640px) {
+  .ct-grupos-lista li { grid-template-columns:minmax(0,1fr) auto; }
+  .ct-grupos-lista li span { grid-row:2; }
+  .ct-grupos-lista li button { grid-column:2; grid-row:1 / span 2; }
+}
