@@ -801,6 +801,7 @@
 <script src="navidad.js"></script>
 </head>
 <body>
+  <div class="inicio-luz-puntero" aria-hidden="true"></div>
 
   <!-- ============ BARRA DE NAVEGACIÓN (marketing) ============ -->
   <nav class="navbar">
@@ -898,7 +899,10 @@
     </section>
 
     <section class="inicio-seccion" aria-labelledby="tituloModulos">
-      <h2 class="inicio-seccion-titulo" id="tituloModulos">Elige cómo opera tu grupo</h2>
+      <div class="inicio-cabecera-seccion">
+        <h2 class="inicio-seccion-titulo" id="tituloModulos">Explora cada módulo.</h2>
+        <p>Recorre capturas reales de los planos, las sábanas, los resultados y los saldos.</p>
+      </div>
       <div class="inicio-productos">
         <article class="inicio-modulo">
           <div class="inicio-captura" data-galeria aria-label="Capturas de Hipismo">
@@ -1001,9 +1005,12 @@ Total Jugadas: 4
       </div>
     </section>
 
-    <div class="botonera inicio-utilidades">
+    <div class="inicio-utilidades">
+      <h2>Conoce los planes de Ludox.</h2>
+      <div class="botonera">
       <a class="btn-portal btn-secundario" href="precios.html">Ver planes y precios</a>
       <button type="button" class="btn-portal btn-secundario" id="btnContacto">Contacto</button>
+      </div>
     </div>
   </main>
 
@@ -1100,21 +1107,22 @@ vistasInicio.forEach(boton => boton.addEventListener('click', evento => {
 }));
 
 if (window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
-  const panelLuz = document.querySelector('.inicio-presentacion');
+  const luzPuntero = document.querySelector('.inicio-luz-puntero');
   let cuadroLuz = 0;
-  panelLuz.addEventListener('pointermove', evento => {
+  window.addEventListener('pointermove', evento => {
+    if (evento.pointerType !== 'mouse') return;
     cancelAnimationFrame(cuadroLuz);
     cuadroLuz = requestAnimationFrame(() => {
-      const marco = panelLuz.getBoundingClientRect();
-      panelLuz.style.setProperty('--inicio-x', (evento.clientX - marco.left) + 'px');
-      panelLuz.style.setProperty('--inicio-y', (evento.clientY - marco.top) + 'px');
+      luzPuntero.style.transform = `translate3d(${evento.clientX}px, ${evento.clientY}px, 0) translate(-50%, -50%)`;
+      luzPuntero.setAttribute('data-visible', '');
     });
-  });
-  panelLuz.addEventListener('pointerleave', () => {
+  }, { passive: true });
+  function ocultarLuz() {
     cancelAnimationFrame(cuadroLuz);
-    panelLuz.style.removeProperty('--inicio-x');
-    panelLuz.style.removeProperty('--inicio-y');
-  });
+    luzPuntero.removeAttribute('data-visible');
+  }
+  window.addEventListener('pointerout', evento => { if (!evento.relatedTarget) ocultarLuz(); });
+  window.addEventListener('blur', ocultarLuz);
 }
 
 document.getElementById('anioActual').textContent = new Date().getFullYear();
