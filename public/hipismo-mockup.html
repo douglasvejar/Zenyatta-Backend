@@ -1690,6 +1690,9 @@
   /* Logo real de Ludox girando junto al título (reemplaza la "L") */
   .marca .logo-emoji { font-size: 0; width: 42px; height: 42px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; background: none; box-shadow: none; border-radius: 0; perspective: 420px; }
   .marca .logo-emoji img { width: 100%; height: 100%; object-fit: contain; display: block; transform-style: preserve-3d; animation: logoGiroTopbar 6s linear infinite; filter: drop-shadow(0 4px 8px rgba(37,99,235,0.35)); will-change: transform; }
+  html:is([data-tema="noche"], [data-tema="club"], [data-tema="oscuro-lima"]) :is(.marca .logo-emoji img, .bot-mascota) {
+    content: url("img/logo-ludox.png?v=robot-verde");
+  }
   @keyframes logoGiroTopbar { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
   @media (prefers-reduced-motion: reduce) { .marca .logo-emoji img { animation: none; } }
   .marca h1 { font-size: 19px; color: var(--accent-deep); }
@@ -2495,7 +2498,7 @@
 
 <div class="topbar">
   <div class="marca">
-    <span class="logo-emoji"><img src="img/logo-ludox-icono.png" alt="Ludox" width="42" height="42"></span>
+    <span class="logo-emoji"><img src="img/logo-ludox-texto-verde.png" alt="Ludox" width="42" height="42"></span>
     <div>
       <h1>Ludox — Panel del Grupo</h1>
       <div class="sub" id="topbarNombreGrupo">🇻🇪</div>
@@ -4218,7 +4221,7 @@
             <button type="button" class="btn btn-secundario" id="botIAReconectar" hidden onclick="iniciarConexionBotIA(true)">Reconectar WhatsApp</button>
           </div>
         </div>
-        <img class="bot-mascota" src="img/ludoxbot-de-pie.png" alt="LudoXbot2.0 de pie, con el pulgar arriba" loading="lazy">
+        <img class="bot-mascota" src="img/logo-ludox-texto-verde.png" alt="Logo de Ludox con el robot" loading="lazy">
       </div>
       <div class="card" style="margin-top:16px;">
         <h2>Bitácora del Bot IA</h2>
