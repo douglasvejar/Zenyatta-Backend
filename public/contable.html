@@ -8,8 +8,17 @@
 </head>
 <body class="ct-pagina">
   <main id="vistaContable" data-delegado>
-    <nav aria-label="Navegación"><a href="/grupo.html">Volver al grupo / Iniciar sesión</a></nav>
+    <header class="ct-cabecera">
+      <a href="/" aria-label="Volver al inicio de Ludox">Ludox</a>
+      <button class="btn-chico" type="button" data-salir hidden>Cerrar sesión</button>
+    </header>
     <h1>Contable</h1>
+    <form data-login class="ct-login" hidden>
+      <h2>Iniciar sesión</h2>
+      <label>Usuario <input name="usuario" autocomplete="username" maxlength="80" required></label>
+      <label>Clave <input name="clave" type="password" autocomplete="current-password" maxlength="72" required></label>
+      <button class="btn-chico" type="submit">Entrar a Contable</button>
+    </form>
     <p class="ct-status" role="status" aria-live="polite"></p>
     <div data-catalogo></div>
     <div data-contenido></div>

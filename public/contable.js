@@ -1,14 +1,19 @@
 (() => {
   const panel = document.getElementById('vistaContable');
   const delegado = panel.hasAttribute('data-delegado');
-  const base = delegado ? '/api/contable' : '/api/superadmin/contable';
+  const cuentaPropia = delegado && !new URLSearchParams(location.search).has('empleado');
+  const claveLocal = 'ludox_contable_sesion';
+  const base = cuentaPropia ? '/api/contable-cuenta' : delegado ? '/api/contable' : '/api/superadmin/contable';
+  const acceso = panel.querySelector('[data-login]');
+  const cerrarSesion = panel.querySelector('[data-salir]');
   async function solicitar(ruta, opciones = {}) {
     if (!delegado) return apiSuperadmin(ruta, opciones);
     const respuesta = await fetch(ruta, {
       ...opciones,
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (localStorage.getItem('zenyatta_token') || '') }
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + ((cuentaPropia ? sessionStorage.getItem(claveLocal) : localStorage.getItem('zenyatta_token')) || '') }
     });
     const datos = await respuesta.json();
+    if (respuesta.status === 401 && cuentaPropia && !ruta.endsWith('/sesion')) mostrarAcceso();
     if (!respuesta.ok) throw new Error(datos.error || 'No se pudo consultar Contable.');
     return datos;
   }
@@ -51,13 +56,25 @@
     }
   }
 
+  function mostrarAcceso() {
+    sessionStorage.removeItem(claveLocal);
+    estado = previa = destinoExportacion = null;
+    contenido.replaceChildren();
+    catalogo.replaceChildren();
+    acceso.hidden = false;
+    cerrarSesion.hidden = true;
+    status.textContent = '';
+  }
+
   async function cargarCatalogo(id) {
     const datos = await solicitar(base);
-    catalogo.innerHTML = `<div class="ct-tools"><label>Contabilidad
+    catalogo.innerHTML = `<div class="ct-tools" ${cuentaPropia ? 'hidden' : ''}><label>Contabilidad
       <select data-libro>${opcion('', 'Selecciona una contabilidad')}${datos.libros.map(l => opcion(l.id, l.nombre + ' · ' + l.grupo)).join('')}</select></label></div>
       ${datos.delegado ? '' : `<details class="ct-block" ${datos.libros.length ? '' : 'open'}><summary>Nueva contabilidad</summary>
         <form data-crear class="ct-form">
           <label>Nombre <input name="nombre" maxlength="100" required placeholder="Contable Lusho"></label>
+          <label>Usuario <input name="usuario" maxlength="80" minlength="3" autocomplete="off" required></label>
+          <label>Clave <input name="clave" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
           <label>Grupo de origen <select name="grupoId" required>${opcion('', 'Selecciona un grupo de Hipismo')}${datos.grupos.map(g => opcion(g.id, g.nombre)).join('')}</select></label>
           <label>Inicio del registro <input name="inicio" type="date" max="${datos.hoy}" required></label>
           <label>Moneda <select name="moneda"><option>USD</option><option>BS</option></select></label>
@@ -66,6 +83,11 @@
         <p class="ct-muted">Elige el primer día de la semana que quieres importar. La moneda debe coincidir con la del Balance General de origen.</p>
       </details>`}
       ${datos.delegado && !datos.libros.length ? '<p>Pídele a Súper-admin que te autorice en una contabilidad de tu grupo.</p>' : ''}`;
+    if (cuentaPropia) {
+      id = datos.libros[0].id;
+      acceso.hidden = true;
+      cerrarSesion.hidden = false;
+    }
     if (id && datos.libros.some(l => l.id === id)) {
       catalogo.querySelector('[data-libro]').value = id;
       await abrirLibro(id);
@@ -94,13 +116,19 @@
     const listaClientes = clientes.map(c => opcion(c, c)).join('');
     contenido.innerHTML = `
       <div class="ct-block"><h2>${esc(libro.nombre)}</h2><p class="ct-muted">Origen · Balance General de ${esc(libro.grupo)} · ${esc(libro.moneda)}</p>
-      ${delegado ? '' : `<details class="ct-block"><summary>Acceso de empleados</summary>
+      ${delegado ? '' : `<details class="ct-block"><summary>Usuario y clave de Contable</summary>
+        <form data-credenciales class="ct-form">
+          <label>Usuario <input name="usuario" value="${esc(libro.usuario)}" maxlength="80" minlength="3" autocomplete="off" required></label>
+          <label>${libro.usuario ? 'Nueva clave (opcional)' : 'Clave'} <input name="clave" type="password" minlength="8" maxlength="72" autocomplete="new-password" ${libro.usuario ? '' : 'required'}></label>
+          ${boton('Guardar credenciales')}
+        </form><p><a href="/contable.html">Abrir el acceso de Contable</a></p>
+      </details><details class="ct-block"><summary>Acceso de empleados</summary>
         ${estado.accesos.length ? `<form data-acceso class="ct-form">
           <label>Empleado <select name="empleadoId" required>${opcion('', 'Selecciona un empleado')}
             ${estado.accesos.filter(e => e.activo || e.autorizado).map(e => opcion(e.id, e.nombre + ' · ' + e.email + (e.autorizado ? ' · Autorizado' : ''))).join('')}</select></label>
           <label>Acción <select name="autorizado"><option value="si">Autorizar</option><option value="no">Revocar</option></select></label>
           ${boton('Guardar acceso')}
-        </form><p class="ct-muted">Entrada para empleados autorizados · <a href="/contable.html">Abrir Contable</a></p>`
+        </form><p class="ct-muted">Entrada para empleados autorizados · <a href="/contable.html?empleado=1">Abrir Contable</a></p>`
         : '<p class="ct-muted">El grupo todavía no tiene empleados registrados.</p>'}
       </details>`}
       <form data-previa class="ct-form"><label>Fecha dentro de la semana <input type="date" name="fecha" min="${esc(libro.inicio)}" max="${hoy}" required></label>
@@ -269,7 +297,21 @@
     const f = event.target;
     event.preventDefault();
     const datos = formData(f);
-    if (f.matches('[data-crear]')) {
+    if (f.matches('[data-login]')) {
+      operar(async () => {
+        const { token } = await post('/sesion', datos);
+        sessionStorage.setItem(claveLocal, token);
+        f.reset();
+        await cargarCatalogo();
+      });
+    } else if (f.matches('[data-credenciales]')) {
+      operar(async () => {
+        await solicitar(base + '/' + estado.libro.id + '/credenciales', {
+          method: 'PUT', body: JSON.stringify(datos)
+        });
+        await abrirLibro(estado.libro.id, estado.filtros);
+      }, 'Credenciales guardadas.');
+    } else if (f.matches('[data-crear]')) {
       operar(async () => cargarCatalogo((await post('', datos)).id), 'Contabilidad creada.');
     } else if (f.matches('[data-acceso]')) {
       operar(async () => {
@@ -320,6 +362,7 @@
   });
 
   panel.addEventListener('click', event => {
+    if (event.target.matches('[data-salir]') && !esperando) mostrarAcceso();
     if (event.target.matches('[data-confirmar]') && previa) {
       operar(async () => {
         await post('/' + estado.libro.id + '/cierres', { fecha: fechaRevision, huella: previa.huella, version: previa.anterior?.version || 0 });
@@ -335,5 +378,6 @@
     if (event.target.matches('[data-excel]')) operar(exportar);
   });
   window.cargarContable = () => operar(() => cargarCatalogo(estado?.libro.id));
-  if (delegado) window.cargarContable();
+  if (cuentaPropia && !sessionStorage.getItem(claveLocal)) mostrarAcceso();
+  else if (delegado) window.cargarContable();
 })();

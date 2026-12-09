@@ -28,3 +28,9 @@
 #vistaContable .ct-form > label, #vistaContable .ct-tools > label { max-width:100%; }
 #vistaContable [data-previa-resultado] > button { margin-top:12px; }
 #vistaContable [data-mov] select { max-width:min(100%, 420px); }
+
+.ct-pagina .ct-cabecera { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:12px; border-bottom:1px solid #dce3ee; }
+.ct-pagina .ct-cabecera a { font-size:1.05rem; font-weight:800; text-decoration:none; }
+#vistaContable .ct-login { display:grid; gap:14px; inline-size:min(100%, 380px); padding:20px; margin-top:24px; border:1px solid #dce3ee; border-radius:12px; background:white; }
+#vistaContable .ct-login h2 { margin:0; }
+#vistaContable :is(.ct-login, .ct-tools)[hidden] { display:none; }

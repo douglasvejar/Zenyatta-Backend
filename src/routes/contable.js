@@ -1,22 +1,84 @@
 const express = require('express');
-const { randomUUID } = require('node:crypto');
+const { createHmac, randomUUID } = require('node:crypto');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
 const db = require('../db');
 const asyncHandler = require('../middleware/asyncHandler');
 const { hoy, esFecha, exigir, prepararEsquema, calcularCierre, obtenerCuentas } = require('../services/contable');
 
 const router = express.Router();
+const portal = express.Router();
+const intentos = new Map();
+const ventana = 15 * 60 * 1000;
+const hashDummy = bcrypt.hashSync(randomUUID(), 12);
+
+function credenciales(body, exigirClave) {
+  const usuario = typeof body.usuario === 'string' ? body.usuario.trim().toLowerCase() : '';
+  const clave = typeof body.clave === 'string' ? body.clave : '';
+  exigir(/^[a-z0-9][a-z0-9._@+-]{2,79}$/.test(usuario), 'Ingresa un usuario de 3 a 80 caracteres.');
+  exigir(!exigirClave && !clave || clave.length >= 8 && Buffer.byteLength(clave) <= 72,
+    'La clave debe tener al menos 8 caracteres y un máximo de 72 bytes.');
+  return { usuario, clave };
+}
+
+function claveSesion() {
+  return createHmac('sha256', process.env.JWT_SECRET).update('ludox-contable-cuenta-v1').digest();
+}
+
+portal.post('/sesion', ruta(async (req, res) => {
+  const { usuario, clave } = credenciales(req.body || {}, true);
+  const ahora = Date.now();
+  for (const [key, intento] of intentos) if (intento.hasta <= ahora) intentos.delete(key);
+  const claves = ['usuario:' + usuario, 'ip:' + req.ip];
+  const limites = [8, 30];
+  exigir(intentos.size < 10000 && claves.every((k, i) => (intentos.get(k)?.total || 0) < limites[i]),
+    'Demasiados intentos. Espera 15 minutos y vuelve a intentar.', 429);
+  for (const key of claves) {
+    const intento = intentos.get(key) || { hasta: ahora + ventana, total: 0 };
+    intento.total++;
+    intentos.set(key, intento);
+  }
+  const { rows: [cuenta] } = await db.query(
+    'SELECT id, nombre, clave_hash, acceso_version FROM contable_libros WHERE usuario = $1', [usuario]);
+  const valida = await bcrypt.compare(clave, cuenta?.clave_hash || hashDummy);
+  exigir(valida && cuenta, 'El usuario o la clave de Contable son incorrectos.', 401);
+  intentos.delete(claves[0]);
+  const token = jwt.sign({ sub: cuenta.id, version: cuenta.acceso_version }, claveSesion(),
+    { audience: 'ludox-contable', expiresIn: '12h' });
+  res.set('Cache-Control', 'no-store').json({ token });
+}));
+
+portal.use(ruta(async (req, res, next) => {
+  const token = /^Bearer (.+)$/.exec(req.get('Authorization') || '')?.[1];
+  let sesion;
+  try {
+    sesion = jwt.verify(token, claveSesion(), { algorithms: ['HS256'], audience: 'ludox-contable' });
+  } catch {
+    exigir(false, 'Inicia sesión en Contable.', 401);
+  }
+  exigir(uuid.test(sesion.sub || ''), 'Inicia sesión en Contable.', 401);
+  const { rows: [cuenta] } = await db.query(
+    'SELECT nombre, usuario FROM contable_libros WHERE id = $1 AND acceso_version = $2 AND clave_hash IS NOT NULL',
+    [sesion.sub, sesion.version]);
+  exigir(cuenta, 'La sesión de Contable expiró. Vuelve a iniciar sesión.', 401);
+  req.libroContableId = sesion.sub;
+  req.nombreActor = cuenta.usuario;
+  res.set('Cache-Control', 'no-store');
+  next();
+}));
+portal.use(router);
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 let esquema;
 
 function ruta(fn) {
-  return asyncHandler(async (req, res) => {
+  return asyncHandler(async (req, res, next) => {
     try {
       esquema ||= prepararEsquema(db).catch(error => {
         esquema = null;
         throw error;
       });
       await esquema;
-      await fn(req, res);
+      await fn(req, res, next);
     } catch (error) {
       if (!error.statusContable) throw error;
       res.status(error.statusContable).json({ error: error.message });
@@ -31,7 +93,7 @@ function texto(valor, maximo) {
 async function buscarLibro(tx, id, bloquear = false) {
   exigir(uuid.test(id), 'Contabilidad no encontrada.', 404);
   const { rows } = await tx.query(
-    `SELECT l.*, l.inicio::text AS inicio, g.nombre AS grupo
+    `SELECT l.id, l.nombre, l.grupo_id, l.moneda, l.usuario, l.inicio::text AS inicio, g.nombre AS grupo
        FROM contable_libros l JOIN grupos g ON g.id = l.grupo_id
       WHERE l.id = $1 ${bloquear ? 'FOR UPDATE OF l' : ''}`, [id]);
   exigir(rows.length, 'Contabilidad no encontrada.', 404);
@@ -39,6 +101,7 @@ async function buscarLibro(tx, id, bloquear = false) {
 }
 
 async function libroAutorizado(tx, req, bloquear = false) {
+  exigir(!req.libroContableId || req.libroContableId === req.params.id, 'Contabilidad no encontrada.', 404);
   const libro = await buscarLibro(tx, req.params.id, bloquear);
   if (!req.grupoId) return libro;
   exigir(req.empleadoId && req.grupoId === libro.grupo_id, 'Contabilidad no encontrada.', 404);
@@ -72,6 +135,10 @@ async function leerMovimientos(tx, id) {
 }
 
 router.get('/', ruta(async (req, res) => {
+  if (req.libroContableId) {
+    const libro = await buscarLibro(db, req.libroContableId);
+    return res.json({ libros: [libro], grupos: [], hoy: hoy(), delegado: true });
+  }
   if (req.grupoId) {
     const { rows } = await db.query(
       `SELECT l.id, l.nombre, l.moneda, g.nombre AS grupo FROM contable_libros l
@@ -89,17 +156,19 @@ router.get('/', ruta(async (req, res) => {
 }));
 
 router.post('/', ruta(async (req, res) => {
-  exigir(!req.grupoId, 'Solo Súper-admin puede crear contabilidades.', 403);
-  const { grupoId, inicio, moneda } = req.body;
+  exigir(!req.grupoId && !req.libroContableId, 'Solo Súper-admin puede crear contabilidades.', 403);
+  const { grupoId, inicio, moneda } = req.body || {};
   const nombre = texto(req.body.nombre, 100);
   exigir(nombre && typeof grupoId === 'string' && uuid.test(grupoId) && esFecha(inicio) && inicio <= hoy() &&
     ['USD', 'BS'].includes(moneda), 'Completa el nombre, el grupo, la fecha de inicio y la moneda.');
+  const { usuario, clave } = credenciales(req.body, true);
+  const hash = await bcrypt.hash(clave, 12);
   const { rows } = await db.query(
-    `INSERT INTO contable_libros (nombre, grupo_id, inicio, moneda)
-     SELECT $1, id, $3, $4 FROM grupos WHERE id = $2
+    `INSERT INTO contable_libros (nombre, grupo_id, inicio, moneda, usuario, clave_hash)
+     SELECT $1, id, $3, $4, $5, $6 FROM grupos WHERE id = $2
        AND (modulo_hipismo_habilitado OR modulo_hipismo_oficinas_habilitado)
-     ON CONFLICT (nombre) DO NOTHING RETURNING id`, [nombre, grupoId, inicio, moneda]);
-  exigir(rows.length, 'El nombre ya existe o el grupo de Hipismo no está disponible.', 409);
+     ON CONFLICT DO NOTHING RETURNING id`, [nombre, grupoId, inicio, moneda, usuario, hash]);
+  exigir(rows.length, 'El nombre o el usuario ya existe, o el grupo de origen no está disponible.', 409);
   res.status(201).json(rows[0]);
 }));
 
@@ -203,7 +272,7 @@ router.post('/:id/movimientos', ruta(async (req, res) => {
 }));
 
 router.get('/:id/accesos', ruta(async (req, res) => {
-  exigir(!req.grupoId, 'Solo Súper-admin puede administrar el acceso.', 403);
+  exigir(!req.grupoId && !req.libroContableId, 'Solo Súper-admin puede administrar el acceso.', 403);
   const libro = await buscarLibro(db, req.params.id);
   const { rows } = await db.query(
     `SELECT e.id, e.nombre, e.email, e.activo, a.empleado_id IS NOT NULL AS autorizado
@@ -213,7 +282,7 @@ router.get('/:id/accesos', ruta(async (req, res) => {
 }));
 
 router.put('/:id/accesos', ruta(async (req, res) => {
-  exigir(!req.grupoId, 'Solo Súper-admin puede administrar el acceso.', 403);
+  exigir(!req.grupoId && !req.libroContableId, 'Solo Súper-admin puede administrar el acceso.', 403);
   const { empleadoId, autorizado } = req.body;
   exigir(typeof empleadoId === 'string' && uuid.test(empleadoId) && typeof autorizado === 'boolean', 'Selecciona un empleado.');
   await db.transaccion(async tx => {
@@ -232,4 +301,24 @@ router.put('/:id/accesos', ruta(async (req, res) => {
   res.json({ autorizado });
 }));
 
+router.put('/:id/credenciales', ruta(async (req, res) => {
+  exigir(!req.grupoId && !req.libroContableId, 'Solo Súper-admin puede cambiar las credenciales.', 403);
+  const { usuario, clave } = credenciales(req.body || {}, false);
+  const hash = clave ? await bcrypt.hash(clave, 12) : null;
+  try {
+    await db.transaccion(async tx => {
+      const libro = await buscarLibro(tx, req.params.id, true);
+      exigir(libro.usuario || hash, 'Asigna una clave para habilitar el acceso.');
+      await tx.query(
+        `UPDATE contable_libros SET usuario = $2, clave_hash = COALESCE($3, clave_hash),
+           acceso_version = acceso_version + 1 WHERE id = $1`, [libro.id, usuario, hash]);
+    });
+  } catch (error) {
+    if (error.code === '23505') exigir(false, 'Ese usuario ya está en uso.', 409);
+    throw error;
+  }
+  res.json({ usuario });
+}));
+
 module.exports = router;
+module.exports.portal = portal;

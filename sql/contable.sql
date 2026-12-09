@@ -41,3 +41,7 @@ ALTER TABLE contable_accesos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE contable_cierres ADD COLUMN IF NOT EXISTS actor text NOT NULL DEFAULT 'Súper-admin';
 ALTER TABLE contable_movimientos ADD COLUMN IF NOT EXISTS actor text NOT NULL DEFAULT 'Súper-admin';
 ALTER TABLE contable_movimientos ADD COLUMN IF NOT EXISTS lote uuid;
+ALTER TABLE contable_libros ADD COLUMN IF NOT EXISTS usuario text;
+ALTER TABLE contable_libros ADD COLUMN IF NOT EXISTS clave_hash text;
+ALTER TABLE contable_libros ADD COLUMN IF NOT EXISTS acceso_version integer NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX IF NOT EXISTS contable_usuario_unico ON contable_libros(usuario);
