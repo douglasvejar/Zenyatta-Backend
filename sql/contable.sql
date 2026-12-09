@@ -45,3 +45,4 @@ ALTER TABLE contable_libros ADD COLUMN IF NOT EXISTS usuario text;
 ALTER TABLE contable_libros ADD COLUMN IF NOT EXISTS clave_hash text;
 ALTER TABLE contable_libros ADD COLUMN IF NOT EXISTS acceso_version integer NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX IF NOT EXISTS contable_usuario_unico ON contable_libros(usuario);
+ALTER TABLE contable_libros ALTER COLUMN grupo_id DROP NOT NULL;

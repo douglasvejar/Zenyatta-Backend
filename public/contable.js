@@ -27,7 +27,7 @@
   const formData = form => Object.fromEntries(new FormData(form));
   const post = (ruta, datos) => solicitar(base + ruta, { method: 'POST', body: JSON.stringify(datos) });
   const numero = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  let estado, previa, fechaRevision, revision = 0, esperando = false, destinoExportacion;
+  let estado, previa, importacionRevision, fechaRevision, revision = 0, esperando = false, destinoExportacion;
   const importe = n => numero.format(n / 100) + ' ' + estado.libro.moneda;
 
   function tabla(encabezados, filas, columnasImporte = []) {
@@ -69,13 +69,13 @@
   async function cargarCatalogo(id) {
     const datos = await solicitar(base);
     catalogo.innerHTML = `<div class="ct-tools" ${cuentaPropia ? 'hidden' : ''}><label>Contabilidad
-      <select data-libro>${opcion('', 'Selecciona una contabilidad')}${datos.libros.map(l => opcion(l.id, l.nombre + ' · ' + l.grupo)).join('')}</select></label></div>
+      <select data-libro>${opcion('', 'Selecciona una contabilidad')}${datos.libros.map(l => opcion(l.id, l.nombre + (l.grupo ? ' · ' + l.grupo : ''))).join('')}</select></label></div>
       ${datos.delegado ? '' : `<details class="ct-block" ${datos.libros.length ? '' : 'open'}><summary>Nueva contabilidad</summary>
         <form data-crear class="ct-form">
           <label>Nombre <input name="nombre" maxlength="100" required placeholder="Contable Lusho"></label>
           <label>Usuario <input name="usuario" maxlength="80" minlength="3" autocomplete="off" required></label>
           <label>Clave <input name="clave" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
-          <label>Grupo de origen <select name="grupoId" required>${opcion('', 'Selecciona un grupo de Hipismo')}${datos.grupos.map(g => opcion(g.id, g.nombre)).join('')}</select></label>
+          <label>Grupo de origen <select name="grupoId">${opcion('', 'Sin grupo · Importación manual')}${datos.grupos.map(g => opcion(g.id, g.nombre)).join('')}</select></label>
           <label>Inicio del registro <input name="inicio" type="date" max="${datos.hoy}" required></label>
           <label>Moneda <select name="moneda"><option>USD</option><option>BS</option></select></label>
           ${boton('Crear contabilidad')}
@@ -105,17 +105,18 @@
     if (solicitud !== revision || catalogo.querySelector('[data-libro]').value !== id) return;
     estado = datos;
     estado.filtros = filtros || { cliente: '', desde: datos.hoy.slice(0, 4) + '-01-01', hasta: datos.hoy };
-    previa = null;
+    previa = importacionRevision = null;
     renderLibro();
   }
 
   function renderLibro() {
+    origenImportacion = 'lista';
     const { libro, cuentas, movimientos, filtros, hoy } = estado;
     const clientes = [...new Set(cuentas.map(c => c.cliente))].sort((a, b) => a.localeCompare(b, 'es'));
     const pendientes = cuentas.filter(c => c.saldo);
     const listaClientes = clientes.map(c => opcion(c, c)).join('');
     contenido.innerHTML = `
-      <div class="ct-block"><h2>${esc(libro.nombre)}</h2><p class="ct-muted">Origen · Balance General de ${esc(libro.grupo)} · ${esc(libro.moneda)}</p>
+      <div class="ct-block"><h2>${esc(libro.nombre)}</h2><p class="ct-muted">${libro.grupo ? 'Origen · Balance General de ' + esc(libro.grupo) : 'Importación manual'} · ${esc(libro.moneda)}</p>
       ${delegado ? '' : `<details class="ct-block"><summary>Usuario y clave de Contable</summary>
         <form data-credenciales class="ct-form">
           <label>Usuario <input name="usuario" value="${esc(libro.usuario)}" maxlength="80" minlength="3" autocomplete="off" required></label>
@@ -131,8 +132,28 @@
         </form><p class="ct-muted">Entrada para empleados autorizados · <a href="/contable.html?empleado=1">Abrir Contable</a></p>`
         : '<p class="ct-muted">El grupo todavía no tiene empleados registrados.</p>'}
       </details>`}
-      <form data-previa class="ct-form"><label>Fecha dentro de la semana <input type="date" name="fecha" min="${esc(libro.inicio)}" max="${hoy}" required></label>
-        ${boton('Revisar cierre')}</form><div data-previa-resultado></div></div>
+      ${libro.grupo ? `<form data-previa class="ct-form"><label>Fecha dentro de la semana <input type="date" name="fecha" min="${esc(libro.inicio)}" max="${hoy}" required></label>
+        ${boton('Revisar cierre')}</form>` : ''}
+      <details class="ct-block" ${libro.grupo ? '' : 'open'}>
+        <summary>Importar semana desde Excel, lista o foto</summary>
+        <div class="ct-tools">
+          <label>Excel <input type="file" data-excel-entrada accept=".xlsx,.xls,.csv"></label>
+          ${boton('Descargar plantilla', 'type="button" data-plantilla')}
+          <label>Foto de los saldos <input type="file" data-foto accept="image/jpeg,image/png"></label>
+        </div>
+        <form data-importar class="ct-form">
+          <label>Desde <input name="desde" type="date" min="${libro.inicio}" max="${hoy}" required></label>
+          <label>Hasta <input name="hasta" type="date" min="${libro.inicio}" max="${hoy}" required></label>
+          <label>Comisión del grupo <input name="comision" inputmode="decimal" placeholder="0,00"></label>
+          <label class="ct-lista">Lista de clientes y saldos
+            <textarea name="lista" rows="6" required placeholder="Ana   -500,00&#10;Luis   +400,00"></textarea>
+          </label>
+          <p class="ct-muted ct-lista">Pon un cliente y su saldo por línea. Usa signo negativo para quien perdió y positivo para quien ganó.</p>
+          <div class="ct-lista" data-importar-aviso></div>
+          ${boton('Revisar importación')}
+        </form>
+      </details>
+      <div data-previa-resultado></div></div>
       <div class="ct-block"><h2>Registrar movimiento</h2>
       <form data-mov class="ct-form">
         <label>Tipo <select name="tipo">${Object.entries(etiquetas).map(([v, n]) => opcion(v, n)).join('')}</select></label>
@@ -189,13 +210,69 @@
     }
   }
 
+  let origenImportacion = 'lista';
+
+  async function cargarArchivo(archivo, origen) {
+    if (!archivo) return;
+    if (archivo.size > 5 * 1024 * 1024) throw new Error('El archivo debe pesar como máximo 5 MB.');
+    const formulario = contenido.querySelector('[data-importar]');
+    let resultado;
+    const avisos = formulario.querySelector('[data-importar-aviso]');
+    if (origen === 'excel') {
+      if (!window.XLSX) throw new Error('La herramienta de Excel está cargando. Vuelve a intentar.');
+      const libro = XLSX.read(await archivo.arrayBuffer(), { sheetRows: 2100 });
+      const hoja = libro.Sheets[libro.SheetNames[0]];
+      if (!hoja) throw new Error('El Excel está vacío.');
+      if (hoja['!fullref'] && XLSX.utils.decode_range(hoja['!fullref']).e.r >= 2100) {
+        throw new Error('La primera hoja supera el límite de filas.');
+      }
+      const filas = XLSX.utils.sheet_to_json(hoja, { header: 1, blankrows: false, raw: true });
+      const normalizar = v => String(v || '').trim().toLowerCase();
+      const cabecera = filas.findIndex(f => f.some(v => /^(cliente|nombre)$/.test(normalizar(v))) &&
+        f.some(v => /^(saldo|monto|saldo del cliente)$/.test(normalizar(v))));
+      if (cabecera < 0) throw new Error('La primera hoja debe tener las columnas Cliente y Saldo. Puedes descargar la plantilla.');
+      const cliente = filas[cabecera].findIndex(v => /^(cliente|nombre)$/.test(normalizar(v)));
+      const saldo = filas[cabecera].findIndex(v => /^(saldo|monto|saldo del cliente)$/.test(normalizar(v)));
+      const lista = filas.slice(cabecera + 1).filter(f => f[cliente] != null || f[saldo] != null)
+        .map(f => String(f[cliente] ?? '') + '\t' + String(f[saldo] ?? '')).join('\n');
+      resultado = await post('/' + estado.libro.id + '/importar/datos', { lista });
+    } else {
+      const foto = await new Promise((resolve, reject) => {
+        const lector = new FileReader();
+        lector.onload = () => resolve(lector.result);
+        lector.onerror = () => reject(new Error('No se pudo abrir la foto.'));
+        lector.readAsDataURL(archivo);
+      });
+      resultado = await post('/' + estado.libro.id + '/importar/datos', { foto });
+    }
+    if (!resultado.filas.length) throw new Error('No se detectaron saldos. Revisa el archivo o pega los datos manualmente.');
+    origenImportacion = origen;
+    formulario.elements.lista.value = resultado.filas.map(f => f.cliente + '\t' + f.saldo).join('\n');
+    if (resultado.comision !== '') formulario.elements.comision.value = resultado.comision;
+    avisos.innerHTML = resultado.avisos.length
+      ? `<details><summary>${resultado.avisos.length} líneas sin interpretar</summary><pre>${esc(resultado.avisos.join('\n'))}</pre></details>`
+      : '';
+    if (origen === 'foto') {
+      avisos.insertAdjacentHTML('afterbegin', '<p class="ct-muted">Compara cada fila con la foto y corrige nombres, signos o montos antes de revisar.</p>');
+    }
+    contenido.querySelector('[data-previa-resultado]').replaceChildren();
+    previa = importacionRevision = null;
+  }
+
+  function descargarPlantilla() {
+    if (!window.XLSX) throw new Error('La herramienta de Excel está cargando. Vuelve a intentar.');
+    const archivo = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(archivo, XLSX.utils.aoa_to_sheet([['Cliente', 'Saldo']]), 'Semana');
+    XLSX.writeFile(archivo, 'plantilla-semana-contable.xlsx');
+  }
+
   function renderPrevia() {
     const bloque = contenido.querySelector('[data-previa-resultado]');
     const anterior = new Map((previa.anterior?.datos.clientes || []).map(c => [c.cliente, c]));
     const actual = new Map(previa.datos.clientes.map(c => [c.cliente, c]));
     const clientes = [...new Set([...actual.keys(), ...anterior.keys()])].sort((a, b) => a.localeCompare(b, 'es'));
-    bloque.innerHTML = `<h3>${previa.desde} a ${previa.hasta}</h3>
-      <p>Comisión del grupo <strong>${importe(previa.datos.comision)}</strong>
+    bloque.innerHTML = `<h3>${previa.desde} a ${previa.hasta}</h3><p>${previa.datos.clientes.length} clientes · Revisa los nombres y los saldos.</p>
+      <p>${previa.datos.origen ? 'Importación · ' + esc(previa.datos.origen) + ' · ' : ''}Comisión del grupo <strong>${importe(previa.datos.comision)}</strong>
       ${previa.anterior ? ' · Diferencia de comisión ' + importe(previa.datos.comision - previa.anterior.datos.comision) : ''}</p>
       ${tabla(['Cliente', 'Saldo del cliente', ...(previa.anterior ? ['Cambio de saldo'] : [])],
       clientes.map(c => [c, importe(actual.get(c)?.saldo || 0),
@@ -233,7 +310,7 @@
       const filas = c.datos.clientes.filter(f => clienteVisible(f.cliente));
       return [c.desde, c.hasta, filas.reduce((s, f) => s + Math.max(-f.saldo, 0), 0),
         filas.reduce((s, f) => s + Math.max(f.saldo, 0), 0),
-        cliente ? filas.reduce((s, f) => s + f.comision, 0) : c.datos.comision, c.version];
+        cliente ? filas.some(f => f.comision === null) ? null : filas.reduce((s, f) => s + f.comision, 0) : c.datos.comision, c.version];
     });
     const meses = new Map();
     for (const [, fin, pierden, ganan, valor] of produccion) {
@@ -241,18 +318,19 @@
       const totales = meses.get(mes) || [mes, 0, 0, 0];
       totales[1] += pierden;
       totales[2] += ganan;
-      totales[3] += valor;
+      totales[3] = valor === null || totales[3] === null ? null : totales[3] + valor;
       meses.set(mes, totales);
     }
-    const comision = produccion.reduce((s, f) => s + f[4], 0);
+    const comision = produccion.some(f => f[4] === null) ? null : produccion.reduce((s, f) => s + f[4], 0);
     const alCierre = c => cierrePorSemana.get(c.semana)?.hasta || c.semana;
     const dias = c => Math.max(0, (Date.parse(hasta) - Date.parse(alCierre(c))) / 86400000);
     const registros = movimientosPeriodo.map(m => [m.fecha, m.semana, m.cliente, etiquetas[m.tipo],
       Number(m.centavos), m.metodo, m.referencia, m.actor, m.id]);
+    const nombreOrigen = { excel: 'Excel', lista: 'Lista', foto: 'Foto' };
     const versiones = historialPeriodo.flatMap(c => {
-      if (!cliente) return [[c.desde, c.hasta, c.version, c.creado_en.slice(0, 10), c.datos.comision]];
+      if (!cliente) return [[c.desde, c.hasta, c.version, c.creado_en.slice(0, 10), c.datos.comision, nombreOrigen[c.datos.origen] || 'Grupo']];
       return c.datos.clientes.filter(f => f.cliente === cliente)
-        .map(f => [c.desde, c.hasta, c.version, c.creado_en.slice(0, 10), f.saldo]);
+        .map(f => [c.desde, c.hasta, c.version, c.creado_en.slice(0, 10), f.saldo, nombreOrigen[c.datos.origen] || 'Grupo']);
     });
     const secciones = [
       ['Por cobrar y por pagar', ['Cliente', 'Semana de origen', 'Por cobrar', 'Por pagar', 'Días desde el cierre'],
@@ -261,16 +339,16 @@
       ['Producción mensual', ['Mes', 'Pierden (neto)', 'Ganan (neto)', cliente ? 'Comisión atribuida' : 'Comisión del grupo'], [...meses.values()], [1, 2, 3]],
       ['Detalle por cliente y semana', ['Desde', 'Hasta', 'Cliente', 'Ganado', 'Perdido', 'Saldo del cliente', 'Comisión atribuida'], desglose, [3, 4, 5, 6]],
       ['Movimientos', ['Fecha', 'Semana aplicada', 'Cliente', 'Tipo', 'Impacto en cuenta', 'Método', 'Referencia', 'Registrado por', 'ID'], registros, [4]],
-      ['Historial de cierres', ['Desde', 'Hasta', 'Versión', 'Fecha de registro', cliente ? 'Saldo del cliente' : 'Comisión'], versiones, [4]]
+      ['Historial de cierres', ['Desde', 'Hasta', 'Versión', 'Fecha de registro', cliente ? 'Saldo del cliente' : 'Comisión', 'Origen'], versiones, [4]]
     ];
     const indicadores = [['Me deben al corte', porCobrar], ['Debo al corte', porPagar],
       ['Cobrado en el período', cobrado], ['Pagado en el período', pagado],
       ['Flujo de caja del período', cobrado - pagado], [cliente ? 'Comisión atribuida' : 'Comisión generada', comision]];
     contenido.querySelector('[data-informe]').innerHTML = `
-      <dl class="ct-kpis">${indicadores.map(([nombre, monto]) => `<div><dt>${nombre}</dt><dd>${importe(monto)}</dd></div>`).join('')}</dl>
+      <dl class="ct-kpis">${indicadores.map(([nombre, monto]) => `<div><dt>${nombre}</dt><dd>${monto === null ? '—' : importe(monto)}</dd></div>`).join('')}</dl>
       ${secciones.map(([titulo, columnas, filas, indices], i) =>
         `<details class="ct-block" ${i < 2 ? 'open' : ''}><summary>${titulo}</summary>${tabla(columnas,
-          filas.map(f => f.map((v, col) => indices.includes(col) ? importe(v) : v)), indices)}</details>`).join('')}`;
+          filas.map(f => f.map((v, col) => indices.includes(col) && v !== null ? importe(v) : v ?? '—')), indices)}</details>`).join('')}`;
     destinoExportacion = { indicadores, secciones };
   }
 
@@ -281,10 +359,10 @@
     XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet([
       [estado.libro.nombre, estado.libro.grupo, estado.libro.moneda],
       [estado.filtros.desde, estado.filtros.hasta, estado.filtros.cliente || 'Todos'],
-      ...indicadores.map(([nombre, monto]) => [nombre, monto / 100])
+      ...indicadores.map(([nombre, monto]) => [nombre, monto === null ? null : monto / 100])
     ]), 'Resumen');
     for (const [titulo, columnas, filas, indices] of secciones) {
-      const datos = filas.map(f => f.map((v, i) => indices.includes(i) ? v / 100 : v));
+      const datos = filas.map(f => f.map((v, i) => indices.includes(i) && v !== null ? v / 100 : v));
       const hoja = XLSX.utils.aoa_to_sheet([columnas, ...datos]);
       hoja['!cols'] = columnas.map(c => ({ wch: Math.max(c.length + 2, 17) }));
       XLSX.utils.book_append_sheet(libro, hoja, titulo);
@@ -323,10 +401,23 @@
       }, 'Acceso actualizado.');
     } else if (f.matches('[data-previa]')) {
       operar(async () => {
-        previa = null;
+        previa = importacionRevision = null;
         contenido.querySelector('[data-previa-resultado]').replaceChildren();
         fechaRevision = datos.fecha;
         previa = await solicitar(base + '/' + estado.libro.id + '/previa?fecha=' + encodeURIComponent(datos.fecha));
+        renderPrevia();
+      });
+    } else if (f.matches('[data-importar]')) {
+      operar(async () => {
+        previa = importacionRevision = null;
+        contenido.querySelector('[data-previa-resultado]').replaceChildren();
+        const extraido = await post('/' + estado.libro.id + '/importar/datos', { lista: datos.lista });
+        if (extraido.avisos.length) throw new Error('Hay líneas que no se pudieron leer: ' + extraido.avisos.slice(0, 3).join(' · '));
+        const { desde, hasta } = datos;
+        const comision = datos.comision.trim() || extraido.comision;
+        if (comision) f.elements.comision.value = comision;
+        importacionRevision = { desde, hasta, comision, filas: extraido.filas, origen: origenImportacion };
+        previa = await post('/' + estado.libro.id + '/importar/previa', importacionRevision);
         renderPrevia();
       });
     } else if (f.matches('[data-mov]')) {
@@ -347,7 +438,21 @@
     }
   });
 
+  panel.addEventListener('input', event => {
+    if (event.target.closest('[data-importar]') && importacionRevision) {
+      previa = importacionRevision = null;
+      contenido.querySelector('[data-previa-resultado]').replaceChildren();
+    }
+  });
   panel.addEventListener('change', event => {
+    if (event.target.matches('[data-excel-entrada], [data-foto]')) {
+      const archivo = event.target.files[0];
+      const origen = event.target.matches('[data-foto]') ? 'foto' : 'excel';
+      operar(async () => {
+        try { await cargarArchivo(archivo, origen); }
+        finally { event.target.value = ''; }
+      });
+    }
     if (event.target.matches('[data-libro]')) {
       if (esperando) {
         event.target.value = estado?.libro.id || '';
@@ -362,10 +467,11 @@
   });
 
   panel.addEventListener('click', event => {
+    if (event.target.matches('[data-plantilla]')) operar(descargarPlantilla);
     if (event.target.matches('[data-salir]') && !esperando) mostrarAcceso();
     if (event.target.matches('[data-confirmar]') && previa) {
       operar(async () => {
-        await post('/' + estado.libro.id + '/cierres', { fecha: fechaRevision, huella: previa.huella, version: previa.anterior?.version || 0 });
+        await post('/' + estado.libro.id + '/cierres', { fecha: fechaRevision, importacion: importacionRevision, huella: previa.huella, version: previa.anterior?.version || 0 });
         await abrirLibro(estado.libro.id, estado.filtros);
       }, 'Cierre registrado.');
     }

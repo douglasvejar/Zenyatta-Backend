@@ -34,3 +34,7 @@
 #vistaContable .ct-login { display:grid; gap:14px; inline-size:min(100%, 380px); padding:20px; margin-top:24px; border:1px solid #dce3ee; border-radius:12px; background:white; }
 #vistaContable .ct-login h2 { margin:0; }
 #vistaContable :is(.ct-login, .ct-tools)[hidden] { display:none; }
+#vistaContable [data-importar] { margin-top:14px; }
+#vistaContable .ct-lista { flex-basis:100%; }
+#vistaContable textarea { min-width:0; padding:8px 10px; border:1px solid #9ba9bf; border-radius:8px; resize:vertical; font:inherit; }
+#vistaContable [data-importar-aviso] pre { white-space:pre-wrap; overflow-wrap:anywhere; }

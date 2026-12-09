@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const asyncHandler = require('../middleware/asyncHandler');
+const { calcularManual, extraerLista } = require('../services/contableImportacion');
 const { hoy, esFecha, exigir, prepararEsquema, calcularCierre, obtenerCuentas } = require('../services/contable');
 
 const router = express.Router();
@@ -94,7 +95,7 @@ async function buscarLibro(tx, id, bloquear = false) {
   exigir(uuid.test(id), 'Contabilidad no encontrada.', 404);
   const { rows } = await tx.query(
     `SELECT l.id, l.nombre, l.grupo_id, l.moneda, l.usuario, l.inicio::text AS inicio, g.nombre AS grupo
-       FROM contable_libros l JOIN grupos g ON g.id = l.grupo_id
+       FROM contable_libros l LEFT JOIN grupos g ON g.id = l.grupo_id
       WHERE l.id = $1 ${bloquear ? 'FOR UPDATE OF l' : ''}`, [id]);
   exigir(rows.length, 'Contabilidad no encontrada.', 404);
   return rows[0];
@@ -142,13 +143,13 @@ router.get('/', ruta(async (req, res) => {
   if (req.grupoId) {
     const { rows } = await db.query(
       `SELECT l.id, l.nombre, l.moneda, g.nombre AS grupo FROM contable_libros l
-        JOIN grupos g ON g.id = l.grupo_id JOIN contable_accesos a ON a.libro_id = l.id
+        LEFT JOIN grupos g ON g.id = l.grupo_id JOIN contable_accesos a ON a.libro_id = l.id
        WHERE l.grupo_id = $1 AND a.empleado_id = $2 ORDER BY l.nombre`, [req.grupoId, req.empleadoId || null]);
     return res.json({ libros: rows, grupos: [], hoy: hoy(), delegado: true });
   }
   const [libros, grupos] = await Promise.all([
     db.query(`SELECT l.id, l.nombre, l.moneda, g.nombre AS grupo
-                FROM contable_libros l JOIN grupos g ON g.id = l.grupo_id ORDER BY l.nombre`),
+                FROM contable_libros l LEFT JOIN grupos g ON g.id = l.grupo_id ORDER BY l.nombre`),
     db.query(`SELECT id, nombre FROM grupos
                WHERE modulo_hipismo_habilitado OR modulo_hipismo_oficinas_habilitado ORDER BY nombre`)
   ]);
@@ -159,15 +160,16 @@ router.post('/', ruta(async (req, res) => {
   exigir(!req.grupoId && !req.libroContableId, 'Solo Súper-admin puede crear contabilidades.', 403);
   const { grupoId, inicio, moneda } = req.body || {};
   const nombre = texto(req.body.nombre, 100);
-  exigir(nombre && typeof grupoId === 'string' && uuid.test(grupoId) && esFecha(inicio) && inicio <= hoy() &&
-    ['USD', 'BS'].includes(moneda), 'Completa el nombre, el grupo, la fecha de inicio y la moneda.');
+  exigir(nombre && (!grupoId || typeof grupoId === 'string' && uuid.test(grupoId)) && esFecha(inicio) && inicio <= hoy() &&
+    ['USD', 'BS'].includes(moneda), 'Completa el nombre, la fecha de inicio y la moneda.');
   const { usuario, clave } = credenciales(req.body, true);
   const hash = await bcrypt.hash(clave, 12);
   const { rows } = await db.query(
     `INSERT INTO contable_libros (nombre, grupo_id, inicio, moneda, usuario, clave_hash)
-     SELECT $1, id, $3, $4, $5, $6 FROM grupos WHERE id = $2
-       AND (modulo_hipismo_habilitado OR modulo_hipismo_oficinas_habilitado)
-     ON CONFLICT DO NOTHING RETURNING id`, [nombre, grupoId, inicio, moneda, usuario, hash]);
+     SELECT $1, $2::uuid, $3, $4, $5, $6
+      WHERE $2::uuid IS NULL OR EXISTS (SELECT 1 FROM grupos WHERE id = $2
+        AND (modulo_hipismo_habilitado OR modulo_hipismo_oficinas_habilitado))
+     ON CONFLICT DO NOTHING RETURNING id`, [nombre, grupoId || null, inicio, moneda, usuario, hash]);
   exigir(rows.length, 'El nombre o el usuario ya existe, o el grupo de origen no está disponible.', 409);
   res.status(201).json(rows[0]);
 }));
@@ -186,25 +188,46 @@ router.get('/:id', ruta(async (req, res) => {
 
 router.get('/:id/previa', ruta(async (req, res) => {
   const libro = await libroAutorizado(db, req);
+  exigir(libro.grupo_id, 'Esta contabilidad usa importación manual.');
   const previa = await calcularCierre(libro, req.query.fecha);
+  const anterior = (await leerCierres(db, libro.id)).find(cierre => cierre.desde === previa.desde);
+  res.json({ ...previa, anterior: anterior || null });
+}));
+
+router.post('/:id/importar/datos', ruta(async (req, res) => {
+  await libroAutorizado(db, req);
+  const { lista, foto } = req.body || {};
+  exigir(typeof lista === 'string' && lista.length <= 250000 || typeof foto === 'string',
+    'Pega una lista o adjunta una foto válida.');
+  const resultado = typeof foto === 'string'
+    ? extraerLista(await require('../services/contableOcr').leerFoto(foto))
+    : extraerLista(lista);
+  res.json(resultado);
+}));
+
+router.post('/:id/importar/previa', ruta(async (req, res) => {
+  const libro = await libroAutorizado(db, req);
+  const previa = calcularManual(libro, req.body);
   const anterior = (await leerCierres(db, libro.id)).find(cierre => cierre.desde === previa.desde);
   res.json({ ...previa, anterior: anterior || null });
 }));
 
 router.post('/:id/cierres', ruta(async (req, res) => {
   const libro = await libroAutorizado(db, req);
-  const cierre = await calcularCierre(libro, req.body.fecha);
+  if (!req.body.importacion) exigir(libro.grupo_id, 'Esta contabilidad usa importación manual.');
+  const cierre = req.body.importacion ? calcularManual(libro, req.body.importacion) : await calcularCierre(libro, req.body.fecha);
   exigir(cierre.huella === req.body.huella, 'El balance cambió. Vuelve a revisar la vista previa.', 409);
   const version = await db.transaccion(async tx => {
     await libroAutorizado(tx, req, true);
     const historial = vigentes(await leerCierres(tx, libro.id));
     const anterior = historial.find(fila => fila.desde === cierre.desde);
-    const coincide = anterior && anterior.hasta === cierre.hasta && anterior.datos.comision === cierre.datos.comision &&
+    const coincide = anterior && anterior.hasta === cierre.hasta && anterior.datos.comision === cierre.datos.comision && anterior.datos.origen === cierre.datos.origen &&
       anterior.datos.clientes.length === cierre.datos.clientes.length &&
       anterior.datos.clientes.every((fila, i) => Object.keys(cierre.datos.clientes[i]).every(k => fila[k] === cierre.datos.clientes[i][k]));
     if (coincide) return anterior.version;
     exigir(cierre.datos.clientes.length || cierre.datos.comision, 'El grupo no tiene datos de Balance General para esa semana.', 422);
     exigir((anterior?.version || 0) === req.body.version, 'Otro cierre fue confirmado. Actualiza la vista previa.', 409);
+    exigir(!anterior || anterior.hasta === cierre.hasta, 'La revisión debe conservar las fechas del cierre original.', 409);
     exigir(!historial.some(fila => fila.desde !== cierre.desde && fila.desde <= cierre.hasta && fila.hasta >= cierre.desde),
       'El rango se superpone con otro cierre importado.', 409);
     const nueva = (anterior?.version || 0) + 1;
