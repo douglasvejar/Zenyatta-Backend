@@ -26,8 +26,13 @@ function claveSesion() {
   return createHmac('sha256', process.env.JWT_SECRET).update('ludox-contable-cuenta-v1').digest();
 }
 
-portal.post('/sesion', ruta(async (req, res) => {
-  const { usuario, clave } = credenciales(req.body || {}, true);
+const iniciarSesionContable = ruta(async (req, res) => {
+  const compartido = req.body?.permitirContable === true && typeof req.body.email === 'string';
+  const { usuario, clave } = compartido
+    ? { usuario: req.body.email.trim().toLowerCase(), clave: req.body.password }
+    : credenciales(req.body || {}, true);
+  exigir(/^[a-z0-9][a-z0-9._@+-]{2,79}$/.test(usuario) && typeof clave === 'string' &&
+    clave.length >= 8 && Buffer.byteLength(clave) <= 72, 'Usuario o contraseña incorrectos.', 401);
   const ahora = Date.now();
   for (const [key, intento] of intentos) if (intento.hasta <= ahora) intentos.delete(key);
   const claves = ['usuario:' + usuario, 'ip:' + req.ip];
@@ -46,8 +51,10 @@ portal.post('/sesion', ruta(async (req, res) => {
   intentos.delete(claves[0]);
   const token = jwt.sign({ sub: cuenta.id, version: cuenta.acceso_version }, claveSesion(),
     { audience: 'ludox-contable', expiresIn: '12h' });
-  res.set('Cache-Control', 'no-store').json({ token });
-}));
+  res.set('Cache-Control', 'no-store').json({ token, tipo: 'contable' });
+});
+
+portal.post('/sesion', iniciarSesionContable);
 
 portal.use(ruta(async (req, res, next) => {
   const token = /^Bearer (.+)$/.exec(req.get('Authorization') || '')?.[1];
@@ -371,3 +378,4 @@ router.put('/:id/credenciales', ruta(async (req, res) => {
 
 module.exports = router;
 module.exports.portal = portal;
+module.exports.iniciarSesionContable = iniciarSesionContable;

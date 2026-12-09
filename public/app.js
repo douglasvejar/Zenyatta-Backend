@@ -290,12 +290,17 @@ async function iniciarSesion() {
   errorBox.textContent = '';
 
   if (!email || !password) {
-    errorBox.textContent = 'Ingresa tu email y contraseña.';
+    errorBox.textContent = 'Ingresa tu usuario o correo y tu contraseña.';
     return;
   }
 
   try {
-    const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password, permitirContable: true }) });
+    if (data.tipo === 'contable') {
+      sessionStorage.setItem('ludox_contable_sesion', data.token);
+      window.location.assign('/contable.html');
+      return;
+    }
     TOKEN = data.token;
     GRUPO = data.grupo;
     localStorage.setItem('zenyatta_token', TOKEN);

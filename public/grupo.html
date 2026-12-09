@@ -666,7 +666,7 @@
      un poco más de contraste SOLO acá (el borde genérico, var(--card-border)
      = rgba(255,255,255,0.08), casi no se nota sobre la tarjeta oscura del
      login) — parte del mismo pedido de que la tarjeta se vea nítida. */
-  .login-shell input[type="email"], .login-shell input[type="password"] {
+  .login-shell #loginEmail, .login-shell input[type="password"] {
     border-color: rgba(255,255,255,0.3);
     background: rgba(255,255,255,0.1);
   }
@@ -1069,8 +1069,8 @@
     <h1>Ludox Venezuela 🇻🇪</h1>
     <p class="subtitulo">Inicia sesión con la cuenta de tu Grupo</p>
     <div class="campo-login">
-      <label for="loginEmail">Email</label>
-      <input type="email" id="loginEmail" placeholder="tu@correo.com" autocomplete="username">
+      <label for="loginEmail">Usuario o correo</label>
+      <input type="text" id="loginEmail" placeholder="Usuario o correo" autocomplete="username" autocapitalize="none" spellcheck="false">
     </div>
     <div class="campo-login">
       <label for="loginPassword">Contraseña</label>

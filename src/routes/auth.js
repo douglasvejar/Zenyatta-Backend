@@ -16,7 +16,7 @@ const { funcionesEfectivas } = require('../services/funcionesGrupo');
 
 const router = express.Router();
 
-router.post('/login', asyncHandler(async (req, res) => {
+router.post('/login', asyncHandler(async (req, res, next) => {
   const { password } = req.body;
   // 24-10-2026, a pedido del usuario: "los usuarios para iniciar sesión en Ludox no son sensibles a mayúsculas y minúsculas...
   // las claves sí". El usuario (email) se compara sin distinguir mayúsculas ni espacios sobrados; la clave sigue exacta (bcrypt).
@@ -24,12 +24,19 @@ router.post('/login', asyncHandler(async (req, res) => {
   const email = typeof req.body.email === 'string' ? req.body.email.trim() : req.body.email;
   if (!email || !password) return res.status(400).json({ error: 'Faltan email o password.' });
 
+  function accesoIncorrecto() {
+    if (req.body.permitirContable === true && typeof email === 'string' && typeof password === 'string') {
+      return require('./contable').iniciarSesionContable(req, res, next);
+    }
+    return res.status(401).json({ error: 'Email o contraseña incorrectos.' });
+  }
+
   const r = await db.query('SELECT * FROM grupos WHERE lower(email) = lower($1) ORDER BY (email = $1) DESC, creado_en LIMIT 1', [email]);
   const grupo = r.rows[0];
 
   if (grupo) {
     const ok = await bcrypt.compare(password, grupo.password_hash);
-    if (!ok) return res.status(401).json({ error: 'Email o contraseña incorrectos.' });
+    if (!ok) return accesoIncorrecto();
     if (!grupo.activo) return res.status(403).json({ error: 'Esta cuenta todavía no está activada. Contacta al administrador de la plataforma.' });
     // "Ningún módulo activo" (26-09-2026, a pedido del usuario) — un
     // grupo con Deportes Y Hipismo desactivados a la vez (los 2
@@ -129,10 +136,10 @@ router.post('/login', asyncHandler(async (req, res) => {
     r2 = await db.query(SQL_EMPLEADO_LOGIN.replace('g.funciones_habilitadas AS grupo_funciones_habilitadas,', 'NULL::jsonb AS grupo_funciones_habilitadas,'), [email]);
   }
   const empleado = r2.rows[0];
-  if (!empleado) return res.status(401).json({ error: 'Email o contraseña incorrectos.' });
+  if (!empleado) return accesoIncorrecto();
 
   const okEmpleado = await bcrypt.compare(password, empleado.password_hash);
-  if (!okEmpleado) return res.status(401).json({ error: 'Email o contraseña incorrectos.' });
+  if (!okEmpleado) return accesoIncorrecto();
   if (!empleado.grupo_activo) return res.status(403).json({ error: 'Esta cuenta todavía no está activada. Contacta al administrador de la plataforma.' });
   if (!empleado.activo) return res.status(403).json({ error: 'Esta cuenta de empleado fue desactivada. Contacta al administrador de tu grupo.' });
   // "Ningún módulo activo" (26-09-2026) — mismo chequeo que el login del
