@@ -500,6 +500,14 @@
   .informe table.bal-dos td.bal-cero { color: #766f64; font-size: 12px; font-style: italic; border-bottom: none; }
 </style>
 <script src="navidad.js"></script>
+<link rel="stylesheet" href="oficinas-panel.css">
+<script>
+  try {
+    if (localStorage.getItem('ludox_oficinas_tema') === 'oscuro-lima') {
+      document.documentElement.dataset.oficinasTema = 'oscuro-lima';
+    }
+  } catch {}
+</script>
 <script src="banderas.js"></script>
 </head>
 <body>
@@ -519,15 +527,23 @@
       <button type="button" id="btnModuloHipismo" onclick="location.href='hipismo-mockup.html'" style="display:none;">🐎 Hipismo Grupos Hípicos</button>
       <button type="button" class="activo" disabled>🏢 Hipismo Oficinas</button>
     </div>
+    <label class="of-tema">Tema
+      <select id="ofTema">
+        <option value="claro">Claro</option>
+        <option value="oscuro-lima">Oscuro lima</option>
+      </select>
+    </label>
     <button type="button" class="btn btn-sec btn-chico" onclick="cerrarSesionOficinas()">🚪 Cerrar sesión</button>
   </div>
 </div>
 
 <div class="contenedor">
   <div class="tabs" role="tablist">
-    <button type="button" class="tab activa" data-tab="jugadas" onclick="irATab('jugadas')">🎯 Jugadas</button>
+    <div class="of-nav-grupo" aria-hidden="true">Operación</div>
+    <button type="button" class="tab activa" data-tab="jugadas" onclick="irATab('jugadas')">🎯 Cargar carrera</button>
     <button type="button" class="tab" data-tab="registro" onclick="irATab('registro')">📚 Registro de Jugadas</button>
     <button type="button" class="tab" data-tab="pizarras" onclick="irATab('pizarras')">🏁 Pizarras</button>
+    <div class="of-nav-grupo" aria-hidden="true">Cuadre y saldos</div>
     <button type="button" class="tab" data-tab="cierredia" data-perm="oficinas_informes" onclick="irATab('cierredia')">📅 Cierre del Día</button>
     <button type="button" class="tab" data-tab="balance" data-perm="oficinas_informes" onclick="irATab('balance')">💰 Balance General</button>
     <button type="button" class="tab" data-tab="saldospozos" data-perm="oficinas_informes" onclick="irATab('saldospozos')">🏦 Saldos con Pozos</button>
@@ -539,6 +555,7 @@
     <button type="button" class="tab" data-tab="detalle" data-perm="oficinas_informes" onclick="irATab('detalle')">🧾 Detallado por Cliente</button>
     <button type="button" class="tab" data-tab="comision" data-perm="oficinas_informes" onclick="irATab('comision')">🏆 Comisión por Carrera</button>
     <button type="button" class="tab" data-tab="historia" data-perm="oficinas_informes" onclick="irATab('historia')">📖 Historia de la Oficina</button>
+    <div class="of-nav-grupo" aria-hidden="true">Administración</div>
     <button type="button" class="tab" data-tab="links" onclick="irATab('links')">🔗 Links</button>
     <button type="button" class="tab" data-tab="historial" onclick="irATab('historial')">📜 Historial de Cambios</button>
     <button type="button" class="tab" data-tab="clientes" onclick="irATab('clientes')">👤 Crear Cliente u Oficina</button>
@@ -548,32 +565,34 @@
 
   <!-- ===================== JUGADAS ===================== -->
   <section class="panel activo" id="panel-jugadas">
+    <div class="edicion-barra oculto" id="jEdicion">
+      <span id="jEdicionTxt"></span><span class="espacio"></span>
+      <button type="button" class="btn btn-sec btn-chico" onclick="volverAlRegistro()">← Volver al Registro</button>
+      <button type="button" class="btn btn-peligro btn-chico" data-perm="oficinas_eliminar" onclick="eliminarCarreraEnEdicion()">🗑️ Eliminar carrera</button>
+    </div>
+    <div class="pizarras-faltan oculto" id="jPizarrasFaltan" role="alert"></div>
+    <div class="card of-carrera">
+      <h2>Cargar carrera</h2>
+      <p class="nota">Elige el hipódromo: se abre solo la carrera que sigue a la última cargada. La carrera se guarda cuando lo que jugaron es igual a lo que dieron, por cada tipo de jugada y caballo.</p>
+      <div class="fila-campos">
+        <div><label for="jFecha">Fecha</label><input type="date" id="jFecha" onchange="cambioFechaOHipodromo()"></div>
+        <div><label for="jHipodromo">Hipódromo</label><select id="jHipodromo" data-buscar onchange="cambioFechaOHipodromo()"><option value="">— Elige —</option></select></div>
+        <div><label for="jCarrera">Carrera</label><select id="jCarrera" onchange="cambioCarrera(false, true)"><option value="">—</option></select></div>
+        <div><label for="jPizarra">Llegada (pizarra)</label><input type="text" id="jPizarra" placeholder="Ej. 6-10-4-8-2" autocomplete="off"></div>
+        <div><label for="jRet">Retirados (opcional)</label><input type="text" id="jRet" placeholder="Ej. 5" autocomplete="off"></div>
+        <div id="jCruzarWrap"><label>&nbsp;</label><label style="display:flex;align-items:center;gap:8px;color:var(--text);font-size:14px;margin:0;" title="Se activa/desactiva por grupo desde Súper-admin"><input type="checkbox" id="jCruzar" style="width:auto;" checked> Cruzar jugadas</label></div>
+        <p id="jCruzarNota" class="nota oculto" style="grid-column:1 / -1;margin:0;">🔀 Cruzar jugadas: <b>desactivado por Súper-admin</b> para este grupo — cada jugada se paga sola.</p>
+      </div>
+      <div class="cargadas" id="jCargadas"></div>
+      <div class="aviso info oculto" id="jAviso"></div>
+    </div>
     <div class="jug-layout">
       <div>
-        <div class="edicion-barra oculto" id="jEdicion">
-          <span id="jEdicionTxt"></span><span class="espacio"></span>
-          <button type="button" class="btn btn-sec btn-chico" onclick="volverAlRegistro()">← Volver al Registro</button>
-          <button type="button" class="btn btn-peligro btn-chico" data-perm="oficinas_eliminar" onclick="eliminarCarreraEnEdicion()">🗑️ Eliminar carrera</button>
-        </div>
-        <div class="pizarras-faltan oculto" id="jPizarrasFaltan" role="alert"></div>
         <div class="card">
-          <h2>Cargar carrera</h2>
-          <p class="nota">Elige el hipódromo: se abre solo la carrera que sigue a la última cargada. La carrera se guarda cuando lo que jugaron es igual a lo que dieron, por cada tipo de jugada y caballo.</p>
-          <div class="fila-campos">
-            <div><label for="jFecha">Fecha</label><input type="date" id="jFecha" onchange="cambioFechaOHipodromo()"></div>
-            <div><label for="jHipodromo">Hipódromo</label><select id="jHipodromo" data-buscar onchange="cambioFechaOHipodromo()"><option value="">— Elige —</option></select></div>
-            <div><label for="jCarrera">Carrera</label><select id="jCarrera" onchange="cambioCarrera(false, true)"><option value="">—</option></select></div>
-            <div><label for="jPizarra">Llegada (pizarra)</label><input type="text" id="jPizarra" placeholder="Ej. 6-10-4-8-2" autocomplete="off"></div>
-            <div><label for="jRet">Retirados (opcional)</label><input type="text" id="jRet" placeholder="Ej. 5" autocomplete="off"></div>
-            <div id="jCruzarWrap"><label>&nbsp;</label><label style="display:flex;align-items:center;gap:8px;color:var(--text);font-size:14px;margin:0;" title="Se activa/desactiva por grupo desde Súper-admin"><input type="checkbox" id="jCruzar" style="width:auto;" checked> Cruzar jugadas</label></div>
-            <p id="jCruzarNota" class="nota oculto" style="grid-column:1 / -1;margin:0;">🔀 Cruzar jugadas: <b>desactivado por Súper-admin</b> para este grupo — cada jugada se paga sola.</p>
+          <div class="of-jugadas-titulo">
+            <h2>Jugadas de la carrera</h2>
+            <button type="button" class="btn" onclick="agregarFila(true)">＋ Agregar fila</button>
           </div>
-          <div class="cargadas" id="jCargadas"></div>
-          <div class="aviso info oculto" id="jAviso"></div>
-        </div>
-
-        <div class="card">
-          <h2>Jugadas de la carrera</h2>
           <div class="agregando-banner oculto" id="jAgregarBanner"><div id="jAgregarTxt"></div><button type="button" class="btn btn-sec btn-chico" onclick="cancelarAgregar()">Cancelar</button></div>
           <div class="sinpct oculto" id="sinPctBox"></div>
           <div class="tabla-wrap">
@@ -584,7 +603,6 @@
           </div>
           <div class="aviso info oculto" id="jPozoAviso"></div>
           <div class="acciones-tabla">
-            <button type="button" class="btn btn-sec" onclick="agregarFila(true)">＋ Agregar fila</button>
             <span style="display:inline-flex;gap:6px;align-items:center;" title="Trae a la tabla las jugadas de otra carrera del mismo día y hipódromo"><select id="jCopiarN" title="Carrera de donde copiar las jugadas" style="width:96px;"><option value="">N.º</option></select><button type="button" class="btn btn-sec btn-chico" onclick="copiarDeOtraCarrera()">📋 Copiar de otra carrera</button></span>
             <button type="button" class="btn btn-sec btn-chico" onclick="limpiarTabla()">Limpiar tabla</button>
             <span class="espacio"></span>
@@ -610,6 +628,10 @@
       <aside class="card cuadre" aria-live="polite">
         <h2>Cuadre de la carrera</h2>
         <p class="nota" style="margin-bottom:8px;">Por cada tipo de jugada y caballo, lo que jugaron tiene que ser igual a lo que dieron.</p>
+        <dl class="of-totales" id="ofTotalesCuadre" hidden>
+          <div><dt>Total jugado</dt><dd id="ofTotalJugado"></dd></div>
+          <div><dt>Total dado</dt><dd id="ofTotalDado"></dd></div>
+        </dl>
         <div id="cuadreCab" class="cuadre-cab vacio">Agrega jugadas para ver el cuadre.</div>
         <div id="cuadreErrores" class="errores-fila"></div>
         <div id="cuadreGrupos"></div>
@@ -1685,12 +1707,15 @@ async function pedirCuadre() {
   const cab = $('cuadreCab');
   let c;
   try { c = await api('/api/hipismo/oficinas/cuadre', { method: 'POST', body: JSON.stringify({ filas: FILAS }) }); }
-  catch (e) { cab.className = 'cuadre-cab mal'; cab.textContent = 'No pude revisar el cuadre: ' + e.message; return; }
+  catch (e) { $('ofTotalesCuadre').hidden = true; cab.className = 'cuadre-cab mal'; cab.textContent = 'No pude revisar el cuadre: ' + e.message; return; }
   pintarCuadre(c);
 }
 function listaNombres(arr) { return arr.map(x => `${esc(nombreBonito(x.nombre))} ${fmt(x.monto)}`).join(' · ') || '—'; }
 function pintarCuadre(c) {
   const cab = $('cuadreCab');
+  $('ofTotalesCuadre').hidden = !c.hayJugadas;
+  $('ofTotalJugado').textContent = fmt(c.totalJugo);
+  $('ofTotalDado').textContent = fmt(c.totalDio);
   const hayErrores = c.errores && c.errores.length;
   const malas = c.noReconocidas || [];
   CUADRE_OK = !!c.cuadra && malas.length === 0;
@@ -2899,5 +2924,16 @@ async function descargarPDF(idCaptura, nombreArchivo, idAviso) {
 </script>
 <script src="oficinas-mejoras.js"></script>
 <script src="oficinas-socios.js"></script>
+<script>
+  (() => {
+    const selector = document.getElementById('ofTema');
+    const raiz = document.documentElement;
+    selector.value = raiz.dataset.oficinasTema || 'claro';
+    selector.addEventListener('change', () => {
+      raiz.dataset.oficinasTema = selector.value;
+      try { localStorage.setItem('ludox_oficinas_tema', selector.value); } catch {}
+    });
+  })();
+</script>
 </body>
 </html>

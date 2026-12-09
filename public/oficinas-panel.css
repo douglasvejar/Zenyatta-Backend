@@ -1,0 +1,88 @@
+:root {
+  --bg: #eef4ef;
+  --card: #fff;
+  --card-2: #edf5ef;
+  --card-border: #d1dfd6;
+  --border-light: #a7bdb0;
+  --text: #172b21;
+  --text-dim: #486355;
+  --accent-deep: #235c42;
+  --accent-grass: #28704f;
+  --accent-lime: #397d54;
+  --of-input: #f8fbf8;
+  --of-action: #cef47f;
+  --of-focus: #28704f;
+  --of-nav: #12261e;
+  --ok: #126745;
+}
+html[data-oficinas-tema="oscuro-lima"] {
+  color-scheme: dark;
+  --bg: #0b111d;
+  --card: #131d2c;
+  --card-2: #1c2939;
+  --card-border: #34465a;
+  --border-light: #62788c;
+  --text: #f0f5fa;
+  --text-dim: #b2c4d3;
+  --accent-deep: #c1f6d6;
+  --of-input: #101a29;
+  --of-action: #d5fa7e;
+  --of-focus: #d5fa7e;
+  --of-nav: #111a27;
+  --ok: #90edbd;
+  --danger: #ffb3ad;
+  --warning: #ffdc96;
+  --ok-bg: #20392e;
+  --danger-bg: #41262e;
+  --warn-bg: #392e21;
+}
+.topbar { max-width: 1500px; padding: 16px 18px 12px; border-bottom: 1px solid var(--card-border); }
+.of-tema { display: flex; align-items: center; gap: 7px; margin: 0; }
+.of-tema select { width: auto; }
+.tabs {
+  padding: 13px 10px;
+  gap: 3px;
+  border-radius: 14px;
+  background: var(--of-nav);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  color-scheme: dark;
+}
+.of-nav-grupo { padding: 10px 10px 4px; color: #acbeb4; font: 700 11px Inter, sans-serif; }
+.tab { background: transparent; border-color: transparent; color: #dce8e1; padding: 8px 10px; border-radius: 8px; }
+.tab:hover { background: #263b34; }
+.tab.activa { background: #31463b; color: #e2ffa5; }
+.tab.sep { margin-top: 0; }
+.of-carrera { margin-bottom: 14px; }
+.of-carrera h2 { color: var(--text); font-size: clamp(28px, 4vw, 43px); letter-spacing: -.035em; }
+.of-carrera .nota { line-height: 1.5; }
+.of-carrera .fila-campos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr)); }
+.of-jugadas-titulo { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.of-jugadas-titulo h2, .cuadre h2 { font-size: 20px; }
+.of-totales { display: grid; grid-template-columns: repeat(2, 1fr); margin: 12px 0; gap: 1px; overflow: hidden; border: 1px solid var(--card-border); border-radius: 9px; background: var(--card-border); }
+.of-totales div { background: var(--card-2); padding: 9px 10px; min-width: 0; }
+.of-totales dt { color: var(--text-dim); font-size: 12px; }
+.of-totales dd { margin: 3px 0 0; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+input:not([type="checkbox"], [type="radio"]), select, textarea,
+.his-herr input[type=search], #rLista button.btn-ver-jugadas, .soc-tarjeta, .sp-sel { background: var(--of-input); }
+button.btn:not(.btn-sec, .btn-peligro), .selector-modulo button.activo { background: var(--of-action); color: #192718; }
+button.btn:not(:disabled):hover { filter: brightness(1.06); }
+:where(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--of-focus); outline-offset: 2px; }
+.tabs button:focus-visible { outline-color: #d5fa7e; }
+html[data-oficinas-tema="oscuro-lima"] .informe { color-scheme: light; --card-border: #d1dfd6; --text: #172b21; --text-dim: #486355; --accent-deep: #235c42; }
+html[data-oficinas-tema="oscuro-lima"] :is(.reg-pill.tot,.reg-cn,#rLista tr.abierta button.btn-ver-jugadas,.soc-cab,.soc-caja) { color: #193124; }
+html[data-oficinas-tema="oscuro-lima"] :is(.modal-caja .ya-cargada-datos,.sinpct) { color: #ffdc96; background: #392e21; }
+html[data-oficinas-tema="oscuro-lima"] dialog { background: var(--card); color: var(--text); }
+@media (min-width: 1050px) {
+  .jug-layout { grid-template-columns: minmax(0, 1fr) minmax(245px, 30%); }
+}
+@media (max-width: 900px) {
+  .tabs { max-height: none; padding: 6px; }
+  .of-nav-grupo { display: none; }
+}
+.of-totales[hidden] { display: none; }
+html[data-oficinas-tema="oscuro-lima"] .cuadre-cab.mal { color: var(--warning); }
+@media (max-width: 900px) {
+  .contenedor, .jug-layout { grid-template-columns: minmax(0, 1fr); }
+  .tabs { min-width: 0; }
+}
