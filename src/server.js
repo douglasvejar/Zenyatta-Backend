@@ -49,6 +49,7 @@ app.get('/api/salud', (req, res) => res.json({ ok: true }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/superadmin', superadminRoutes);
+app.use('/api/contable', require('./middleware/auth').requiereGrupo, require('./routes/contable'));
 app.use('/api/sabana', sabanaRoutes);
 app.use('/api/jugadores', jugadoresRoutes);
 app.use('/api/avales', avalesRoutes);

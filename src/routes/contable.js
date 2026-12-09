@@ -1,0 +1,235 @@
+const express = require('express');
+const { randomUUID } = require('node:crypto');
+const db = require('../db');
+const asyncHandler = require('../middleware/asyncHandler');
+const { hoy, esFecha, exigir, prepararEsquema, calcularCierre, obtenerCuentas } = require('../services/contable');
+
+const router = express.Router();
+const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+let esquema;
+
+function ruta(fn) {
+  return asyncHandler(async (req, res) => {
+    try {
+      esquema ||= prepararEsquema(db).catch(error => {
+        esquema = null;
+        throw error;
+      });
+      await esquema;
+      await fn(req, res);
+    } catch (error) {
+      if (!error.statusContable) throw error;
+      res.status(error.statusContable).json({ error: error.message });
+    }
+  });
+}
+
+function texto(valor, maximo) {
+  return typeof valor === 'string' ? valor.trim().slice(0, maximo) : '';
+}
+
+async function buscarLibro(tx, id, bloquear = false) {
+  exigir(uuid.test(id), 'Contabilidad no encontrada.', 404);
+  const { rows } = await tx.query(
+    `SELECT l.*, l.inicio::text AS inicio, g.nombre AS grupo
+       FROM contable_libros l JOIN grupos g ON g.id = l.grupo_id
+      WHERE l.id = $1 ${bloquear ? 'FOR UPDATE OF l' : ''}`, [id]);
+  exigir(rows.length, 'Contabilidad no encontrada.', 404);
+  return rows[0];
+}
+
+async function libroAutorizado(tx, req, bloquear = false) {
+  const libro = await buscarLibro(tx, req.params.id, bloquear);
+  if (!req.grupoId) return libro;
+  exigir(req.empleadoId && req.grupoId === libro.grupo_id, 'Contabilidad no encontrada.', 404);
+  const acceso = await tx.query('SELECT 1 FROM contable_accesos WHERE libro_id = $1 AND empleado_id = $2',
+    [libro.id, req.empleadoId]);
+  exigir(acceso.rows.length, 'Contabilidad no encontrada.', 404);
+  return libro;
+}
+
+async function leerCierres(tx, id) {
+  const { rows } = await tx.query(
+    `SELECT desde::text, hasta::text, version, datos, creado_en, actor
+       FROM contable_cierres WHERE libro_id = $1 ORDER BY desde DESC, version DESC`, [id]);
+  return rows;
+}
+
+function vigentes(historial) {
+  const vistos = new Set();
+  return historial.filter(cierre => {
+    if (vistos.has(cierre.desde)) return false;
+    vistos.add(cierre.desde);
+    return true;
+  });
+}
+
+async function leerMovimientos(tx, id) {
+  const { rows } = await tx.query(
+    `SELECT id, semana::text, cliente, fecha::text, tipo, centavos, metodo, referencia, contraparte, creado_en, actor, lote
+       FROM contable_movimientos WHERE libro_id = $1 ORDER BY fecha, creado_en, id`, [id]);
+  return rows;
+}
+
+router.get('/', ruta(async (req, res) => {
+  if (req.grupoId) {
+    const { rows } = await db.query(
+      `SELECT l.id, l.nombre, l.moneda, g.nombre AS grupo FROM contable_libros l
+        JOIN grupos g ON g.id = l.grupo_id JOIN contable_accesos a ON a.libro_id = l.id
+       WHERE l.grupo_id = $1 AND a.empleado_id = $2 ORDER BY l.nombre`, [req.grupoId, req.empleadoId || null]);
+    return res.json({ libros: rows, grupos: [], hoy: hoy(), delegado: true });
+  }
+  const [libros, grupos] = await Promise.all([
+    db.query(`SELECT l.id, l.nombre, l.moneda, g.nombre AS grupo
+                FROM contable_libros l JOIN grupos g ON g.id = l.grupo_id ORDER BY l.nombre`),
+    db.query(`SELECT id, nombre FROM grupos
+               WHERE modulo_hipismo_habilitado OR modulo_hipismo_oficinas_habilitado ORDER BY nombre`)
+  ]);
+  res.json({ libros: libros.rows, grupos: grupos.rows, hoy: hoy() });
+}));
+
+router.post('/', ruta(async (req, res) => {
+  exigir(!req.grupoId, 'Solo Súper-admin puede crear contabilidades.', 403);
+  const { grupoId, inicio, moneda } = req.body;
+  const nombre = texto(req.body.nombre, 100);
+  exigir(nombre && typeof grupoId === 'string' && uuid.test(grupoId) && esFecha(inicio) && inicio <= hoy() &&
+    ['USD', 'BS'].includes(moneda), 'Completa el nombre, el grupo, la fecha de inicio y la moneda.');
+  const { rows } = await db.query(
+    `INSERT INTO contable_libros (nombre, grupo_id, inicio, moneda)
+     SELECT $1, id, $3, $4 FROM grupos WHERE id = $2
+       AND (modulo_hipismo_habilitado OR modulo_hipismo_oficinas_habilitado)
+     ON CONFLICT (nombre) DO NOTHING RETURNING id`, [nombre, grupoId, inicio, moneda]);
+  exigir(rows.length, 'El nombre ya existe o el grupo de Hipismo no está disponible.', 409);
+  res.status(201).json(rows[0]);
+}));
+
+router.get('/:id', ruta(async (req, res) => {
+  const datos = await db.transaccion(async tx => {
+    await tx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const libro = await libroAutorizado(tx, req);
+    const historial = await leerCierres(tx, libro.id);
+    const movimientos = await leerMovimientos(tx, libro.id);
+    const cierres = vigentes(historial);
+    return { libro, historial, cierres, movimientos, cuentas: obtenerCuentas(cierres, movimientos), hoy: hoy() };
+  });
+  res.json(datos);
+}));
+
+router.get('/:id/previa', ruta(async (req, res) => {
+  const libro = await libroAutorizado(db, req);
+  const previa = await calcularCierre(libro, req.query.fecha);
+  const anterior = (await leerCierres(db, libro.id)).find(cierre => cierre.desde === previa.desde);
+  res.json({ ...previa, anterior: anterior || null });
+}));
+
+router.post('/:id/cierres', ruta(async (req, res) => {
+  const libro = await libroAutorizado(db, req);
+  const cierre = await calcularCierre(libro, req.body.fecha);
+  exigir(cierre.huella === req.body.huella, 'El balance cambió. Vuelve a revisar la vista previa.', 409);
+  const version = await db.transaccion(async tx => {
+    await libroAutorizado(tx, req, true);
+    const historial = vigentes(await leerCierres(tx, libro.id));
+    const anterior = historial.find(fila => fila.desde === cierre.desde);
+    const coincide = anterior && anterior.hasta === cierre.hasta && anterior.datos.comision === cierre.datos.comision &&
+      anterior.datos.clientes.length === cierre.datos.clientes.length &&
+      anterior.datos.clientes.every((fila, i) => Object.keys(cierre.datos.clientes[i]).every(k => fila[k] === cierre.datos.clientes[i][k]));
+    if (coincide) return anterior.version;
+    exigir(cierre.datos.clientes.length || cierre.datos.comision, 'El grupo no tiene datos de Balance General para esa semana.', 422);
+    exigir((anterior?.version || 0) === req.body.version, 'Otro cierre fue confirmado. Actualiza la vista previa.', 409);
+    exigir(!historial.some(fila => fila.desde !== cierre.desde && fila.desde <= cierre.hasta && fila.hasta >= cierre.desde),
+      'El rango se superpone con otro cierre importado.', 409);
+    const nueva = (anterior?.version || 0) + 1;
+    await tx.query('INSERT INTO contable_cierres (libro_id, desde, hasta, version, datos, actor) VALUES ($1, $2, $3, $4, $5, $6)',
+      [libro.id, cierre.desde, cierre.hasta, nueva, cierre.datos, req.nombreActor || 'Súper-admin']);
+    return nueva;
+  });
+  res.json({ version });
+}));
+
+router.post('/:id/movimientos', ruta(async (req, res) => {
+  const { id, semana, fecha, tipo, monto, semanaDestino, contraparte } = req.body;
+  const cliente = texto(req.body.cliente, 240);
+  const metodo = texto(req.body.metodo, 100);
+  const referencia = texto(req.body.referencia, 240);
+  const importe = typeof monto === 'string' && /^\d{1,12}(?:[.,]\d{1,2})?$/.test(monto)
+    ? Math.round(Number(monto.replace(',', '.')) * 100) : 0;
+  exigir(typeof id === 'string' && uuid.test(id) && esFecha(fecha) && fecha <= hoy(), 'Revisa la fecha del movimiento.');
+  exigir(['cobro', 'pago', 'inicial', 'compensacion', 'reversion'].includes(tipo), 'Elige un tipo de movimiento.');
+  await db.transaccion(async tx => {
+    const libro = await libroAutorizado(tx, req, true);
+    const movimientos = await leerMovimientos(tx, libro.id);
+    if (movimientos.some(m => m.id === id)) return;
+    async function guardar(movId, periodo, nombre, clase, valor, reverso = null, lote = null) {
+      await tx.query(
+        `INSERT INTO contable_movimientos (libro_id, id, semana, cliente, fecha, tipo, centavos, metodo, referencia, contraparte, actor, lote)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        [libro.id, movId, periodo, nombre, fecha, clase, valor, metodo, referencia, reverso, req.nombreActor || 'Súper-admin', lote]);
+    }
+    if (tipo === 'reversion') {
+      const original = movimientos.find(m => m.id === contraparte && m.tipo !== 'reversion');
+      exigir(original && fecha >= original.fecha && referencia &&
+        !movimientos.some(m => m.contraparte === contraparte), 'El movimiento ya fue revertido o la corrección es inválida.', 409);
+      const originales = original.lote ? movimientos.filter(m => m.lote === original.lote) : [original];
+      for (const [indice, m] of originales.entries()) {
+        await guardar(indice ? randomUUID() : id, m.semana, m.cliente, tipo, -Number(m.centavos), m.id);
+      }
+      return;
+    }
+    exigir(cliente && esFecha(semana) && importe > 0 && fecha >= semana && fecha >= libro.inicio,
+      'Completa el cliente, la semana, la fecha y el importe.');
+    if (tipo === 'inicial') {
+      exigir(['cobro', 'pago'].includes(req.body.sentido), 'Indica si el saldo inicial es por cobrar o por pagar.');
+      await guardar(id, semana, cliente, tipo, req.body.sentido === 'cobro' ? importe : -importe);
+      return;
+    }
+    const cierres = vigentes(await leerCierres(tx, libro.id));
+    const cuentas = obtenerCuentas(cierres, movimientos);
+    const fechaOrigen = periodo => cierres.find(c => c.desde === periodo)?.hasta || periodo;
+    exigir(fecha >= fechaOrigen(semana), 'La fecha es anterior al cierre del saldo.');
+    const saldoDe = periodo => cuentas.find(c => c.semana === periodo && c.cliente === cliente)?.saldo || 0;
+    const saldo = saldoDe(semana);
+    if (tipo === 'compensacion') {
+      exigir(esFecha(semanaDestino) && fecha >= fechaOrigen(semanaDestino) && saldo >= importe && saldoDe(semanaDestino) <= -importe,
+        'La compensación supera el saldo por cobrar o el saldo por pagar de ese cliente.', 409);
+      await guardar(id, semana, cliente, tipo, -importe, null, id);
+      await guardar(randomUUID(), semanaDestino, cliente, tipo, importe, null, id);
+      return;
+    }
+    exigir(tipo === 'cobro' ? saldo >= importe : saldo <= -importe,
+      'El importe supera el saldo pendiente de esa semana.', 409);
+    await guardar(id, semana, cliente, tipo, tipo === 'cobro' ? -importe : importe);
+  });
+  res.status(201).json({ id });
+}));
+
+router.get('/:id/accesos', ruta(async (req, res) => {
+  exigir(!req.grupoId, 'Solo Súper-admin puede administrar el acceso.', 403);
+  const libro = await buscarLibro(db, req.params.id);
+  const { rows } = await db.query(
+    `SELECT e.id, e.nombre, e.email, e.activo, a.empleado_id IS NOT NULL AS autorizado
+       FROM empleados e LEFT JOIN contable_accesos a ON a.empleado_id = e.id AND a.libro_id = $1
+      WHERE e.grupo_id = $2 ORDER BY e.nombre`, [libro.id, libro.grupo_id]);
+  res.json(rows);
+}));
+
+router.put('/:id/accesos', ruta(async (req, res) => {
+  exigir(!req.grupoId, 'Solo Súper-admin puede administrar el acceso.', 403);
+  const { empleadoId, autorizado } = req.body;
+  exigir(typeof empleadoId === 'string' && uuid.test(empleadoId) && typeof autorizado === 'boolean', 'Selecciona un empleado.');
+  await db.transaccion(async tx => {
+    const libro = await buscarLibro(tx, req.params.id, true);
+    if (!autorizado) {
+      await tx.query('DELETE FROM contable_accesos WHERE libro_id = $1 AND empleado_id = $2', [libro.id, empleadoId]);
+      return;
+    }
+    const resultado = await tx.query(
+      `INSERT INTO contable_accesos (libro_id, empleado_id)
+       SELECT $1, id FROM empleados WHERE id = $2 AND grupo_id = $3 AND activo
+       ON CONFLICT (libro_id, empleado_id) DO UPDATE SET empleado_id = EXCLUDED.empleado_id`,
+      [libro.id, empleadoId, libro.grupo_id]);
+    exigir(resultado.rowCount, 'El empleado no está activo en el grupo de origen.', 409);
+  });
+  res.json({ autorizado });
+}));
+
+module.exports = router;

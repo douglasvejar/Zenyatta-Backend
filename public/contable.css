@@ -1,0 +1,30 @@
+#vistaContable { --ct-accent: #294bbe; --ct-border: #dce3ee; --ct-muted: #495772; }
+#vistaContable .ct-form, #vistaContable .ct-tools { display:flex; align-items:end; gap:12px; flex-wrap:wrap; }
+#vistaContable label { display:grid; gap:5px; font-weight:650; }
+#vistaContable :is(input,select) { min-width:0; padding:8px 10px; border:1px solid #9ba9bf; border-radius:8px; background:#fff; color:#152138; }
+#vistaContable :focus-visible { outline:2px solid var(--ct-accent); outline-offset:3px; }
+#vistaContable .ct-block { border-top:1px solid var(--ct-border); padding:19px 0; }
+#vistaContable h2 { margin:0 0 12px; font-size:1.2rem; }
+#vistaContable .ct-scroll { overflow:auto; max-height:60vh; }
+#vistaContable table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+#vistaContable :is(th,td) { padding:9px 12px; text-align:left; border-bottom:1px solid var(--ct-border); white-space:nowrap; }
+#vistaContable th { background:#eff4fc; color:#263654; position:sticky; top:0; }
+#vistaContable .ct-num { text-align:right; }
+#vistaContable .ct-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:12px; margin:16px 0; }
+#vistaContable .ct-kpis div { padding:12px 0; border-bottom:2px solid var(--ct-border); }
+#vistaContable .ct-kpis dt, #vistaContable .ct-muted { color:var(--ct-muted); }
+#vistaContable .ct-kpis dd { margin:6px 0 0; font-size:1.35rem; font-weight:750; font-variant-numeric:tabular-nums; }
+#vistaContable .ct-status { min-height:1.4em; margin:9px 0; }
+#vistaContable .ct-error { color:#a41d30; }
+#vistaContable details + details { margin-top:12px; }
+#vistaContable summary { cursor:pointer; font-weight:700; }
+.ct-pagina { margin:0; font:16px/1.5 system-ui,sans-serif; color:#152138; background:#f4f7fc; }
+.ct-pagina main { width:min(100% - 32px, 1260px); margin:28px auto; }
+.ct-pagina h1 { margin:8px 0 0; font-size:clamp(2rem, 5vw, 3rem); letter-spacing:-.035em; }
+.ct-pagina a { color:#294bbe; }
+.ct-pagina .btn-chico { background:#294bbe; color:white; border:1px solid #294bbe; border-radius:8px; padding:9px 12px; cursor:pointer; font:inherit; font-weight:650; }
+.ct-pagina .btn-chico:hover { background:#203a98; }
+#vistaContable [hidden] { display:none; }
+#vistaContable .ct-form > label, #vistaContable .ct-tools > label { max-width:100%; }
+#vistaContable [data-previa-resultado] > button { margin-top:12px; }
+#vistaContable [data-mov] select { max-width:min(100%, 420px); }

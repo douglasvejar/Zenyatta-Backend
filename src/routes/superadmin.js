@@ -40,6 +40,7 @@ const { urlLogoGrupo } = require('../services/logoGrupo');
 
 const router = express.Router();
 router.use(requiereSuperadmin);
+router.use('/contable', require('./contable'));
 
 // =================================================================
 // SÚPER-ADMIN OPERANDO SOBRE UN GRUPO (07-10-2026, "Puesta en Marcha" en
