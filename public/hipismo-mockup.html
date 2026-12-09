@@ -12,7 +12,7 @@
 <script>
 // Tema del panel (15-10-2026): se pone ANTES de pintar para que no parpadee el estilo de siempre. Usa la copia guardada en
 // este navegador; al abrir el panel se confirma con lo que el grupo tiene guardado en el servidor.
-(function () { try { var g = JSON.parse(localStorage.getItem('zenyatta_grupo') || 'null'); var t = localStorage.getItem('ludox_hipismo_tema_' + ((g && (g.id || g.nombre)) || 'x')); if (t && /^[a-z]{3,12}$/.test(t)) document.documentElement.setAttribute('data-tema', t); } catch (e) {} })();
+(function () { try { var g = JSON.parse(localStorage.getItem('zenyatta_grupo') || 'null'); var t = localStorage.getItem('ludox_hipismo_tema_' + ((g && (g.id || g.nombre)) || 'x')); if (t === 'oscuro-lima' || (t && /^[a-z]{3,12}$/.test(t))) document.documentElement.setAttribute('data-tema', t); } catch (e) {} })();
 </script>
 <style>
   :root {
