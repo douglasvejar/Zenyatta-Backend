@@ -907,7 +907,7 @@ function calcularPlano({ texto, pizarra, cruzar, valoresSinComision = [], retira
     }
     if (nulaRetirado) salidaLineas.push(lineaNulaRetirado(retiradosDeJugada(caballoGuardado, retirados)));
     salidaLineas.push('');
-    tickets.push({ clienteNombre: jugador, banqueroNombre: banco, modalidad: esPPLiteral ? 'pp' : modalidadNorm, caballo: caballoGuardado, monto, resultadoJugador: jMostrado, resultadoBanquero: bMostrado, sinComision, ...(nulaRetirado ? { nulaRetirado: true } : {}) });
+    tickets.push({ textoOrigen: limpia, clienteNombre: jugador, banqueroNombre: banco, modalidad: esPPLiteral ? 'pp' : modalidadNorm, caballo: caballoGuardado, monto, resultadoJugador: jMostrado, resultadoBanquero: bMostrado, sinComision, ...(nulaRetirado ? { nulaRetirado: true } : {}) });
   });
 
   const totalesFinales = {};

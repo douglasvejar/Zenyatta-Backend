@@ -1116,6 +1116,9 @@ const calcularPlanoHandler = asyncHandler(async (req, res) => {
     comisionTotal: balance.comision,
     sinReconocer: resultado.sinReconocer,
     cantidadTickets: resultado.tickets.length,
+    jugadasRevisadas: resultado.tickets.map(({ textoOrigen, clienteNombre, banqueroNombre, resultadoJugador, resultadoBanquero }) => ({
+      textoOrigen, clienteNombre, banqueroNombre, resultadoJugador, resultadoBanquero
+    })),
     adelantadasResueltas: resueltas.map(r => ({ cliente: r.cliente, tipo: r.tipo, estado: r.estadoNuevo, gano: r.gano, resultadoCliente: r.resultadoCliente })),
     terciosAdelantadasResueltas: resueltasTercios.map(r => ({ jugador: r.jugador, banquero: r.banquero, estado: r.estadoNuevo, resultadoJugador: r.resultadoJugador, resultadoBanquero: r.resultadoBanquero }))
   });

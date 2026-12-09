@@ -2432,6 +2432,7 @@
 </style>
 <script src="navidad.js"></script>
 <script src="banderas.js"></script>
+<link rel="stylesheet" href="hipismo-cargar-plano.css">
 </head>
 <body>
 
@@ -2861,6 +2862,10 @@
                 </div>
               </div>
             </div>
+            <details id="cpOrigenJugadas" class="cp-origen" hidden>
+              <summary>Revisar jugadas y su texto original</summary>
+              <div id="cpListaJugadas"></div>
+            </details>
             <pre class="resultado-caja" id="resultadoCaja" style="display:none;" tabindex="0" aria-label="Plano completo"></pre>
           </div>
         </div>
@@ -9150,6 +9155,42 @@ function pintarResumenPlano(datos) {
   document.getElementById('cpResumenResultado').hidden = !llegada.length && !ganan.length && !pierden.length;
 }
 
+function pintarOrigenJugadas(jugadas, texto = '') {
+  const panel = document.getElementById('cpOrigenJugadas');
+  const lista = document.getElementById('cpListaJugadas');
+  const editor = document.getElementById('txtPlano');
+  lista.replaceChildren();
+  panel.open = false;
+  panel.hidden = !jugadas?.length;
+  if (panel.hidden) return;
+
+  const posiciones = new Map();
+  for (const linea of texto.matchAll(/[^\r\n]+/g)) {
+    const limpia = linea[0].replace(/\*/g, '').trim();
+    posiciones.set(limpia, posiciones.has(limpia) ? null : linea);
+  }
+  const monto = new Intl.NumberFormat('es-VE', { signDisplay: 'exceptZero', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  for (const jugada of jugadas) {
+    const linea = posiciones.get(jugada.textoOrigen);
+    const fila = document.createElement(linea ? 'button' : 'p');
+    const origen = document.createElement('small');
+    origen.textContent = linea?.[0] || jugada.textoOrigen;
+    fila.textContent = `${jugada.clienteNombre} ${monto.format(jugada.resultadoJugador)} · ${jugada.banqueroNombre} ${monto.format(jugada.resultadoBanquero)}`;
+    fila.append(origen);
+    if (linea) {
+      fila.type = 'button';
+      fila.addEventListener('click', () => {
+        if (editor.value !== texto) return;
+        editor.focus();
+        editor.setSelectionRange(linea.index, linea.index + linea[0].length);
+      });
+    }
+    lista.append(fila);
+  }
+}
+
+document.getElementById('txtPlano').addEventListener('input', () => pintarOrigenJugadas(null));
+
 async function calcularPlano() {
   if (calculandoPlano) return;
   if (carreraSeleccionadaYaCargada()) { aplicarBloqueoCarreraCargada(); return; } // 25-10-2026: ya tiene plano registrado
@@ -9184,6 +9225,7 @@ async function calcularPlano() {
   // que ve en pantalla, nunca uno viejo que ya no coincide con el plano.
   planoPendienteDeConfirmar = null;
   pintarResumenPlano(null);
+  pintarOrigenJugadas(null);
   vacio.classList.remove('resultado-error');
   ULTIMOS_DATOS_IMAGEN_PLANO = null; // la imagen siempre sale del ÚLTIMO plano que se ve en pantalla
   aviso.style.display = 'none';
@@ -9205,6 +9247,8 @@ async function calcularPlano() {
   }
 
   calculandoPlano = true;
+  const zonaPlano = document.getElementById('zonaPlanoCargarPlanos');
+  zonaPlano.setAttribute('aria-busy', 'true');
   btnCalcular.disabled = true;
   vacio.textContent = 'Calculando (todavía NO se guarda nada)…';
   vacio.style.display = 'block';
@@ -9226,6 +9270,8 @@ async function calcularPlano() {
     calculandoPlano = false;
     btnCalcular.disabled = false;
     return;
+  } finally {
+    zonaPlano.removeAttribute('aria-busy');
   }
 
   let salida = data.textoResultado;
@@ -9240,6 +9286,7 @@ async function calcularPlano() {
   vacio.style.display = 'none';
   caja.style.display = 'block';
   caja.textContent = salida;
+  if (document.getElementById('txtPlano').value === texto) pintarOrigenJugadas(data.jugadasRevisadas, texto);
   ULTIMOS_DATOS_IMAGEN_PLANO = data.datosImagen || null;
   pintarResumenPlano(ULTIMOS_DATOS_IMAGEN_PLANO);
 
@@ -9313,6 +9360,7 @@ async function confirmarPlano() {
   aviso.textContent = data.sustituyoAnterior
     ? '✅ Plano CONFIRMADO y guardado — sustituyó al plano anterior de esta misma carrera (el viejo quedó en la Papelera, recuperable).'
     : '✅ Plano CONFIRMADO y guardado — ya se aplicó a los saldos.';
+  pintarOrigenJugadas(null);
   aviso.className = 'aviso-resultado aviso-confirmado';
   aviso.style.display = 'block';
 
@@ -9458,6 +9506,7 @@ function limpiarPlano() {
   limpiarListaSinComision(); // 04-10-2026: también destilda los chips de la lista
   document.getElementById('resultadoCaja').style.display = 'none';
   document.getElementById('resultadoVacio').style.display = 'block';
+  pintarOrigenJugadas(null);
   document.getElementById('resultadoVacio').textContent = 'El plano resuelto va a aparecer acá cuando le des Calcular.';
   document.getElementById('avisoResultado').style.display = 'none';
   // Limpiar invalida cualquier vista previa pendiente de confirmar.
