@@ -9,10 +9,13 @@
 <body class="ct-pagina">
   <main id="vistaContable" data-delegado>
     <header class="ct-cabecera">
-      <a href="/" aria-label="Volver al inicio de Ludox">Ludox</a>
+      <a href="/" class="ct-marca" aria-label="Ludox · volver al inicio">
+        <img src="/img/logo-ludox-icono.png" alt="" width="34" height="34">
+        <span>Ludox <strong>Contable</strong></span>
+      </a>
       <button class="btn-chico" type="button" data-salir hidden>Cerrar sesión</button>
     </header>
-    <h1>Contable</h1>
+    <h1 data-titulo-acceso>Contable</h1>
     <form data-login class="ct-login" hidden>
       <h2>Iniciar sesión</h2>
       <label>Usuario <input name="usuario" autocomplete="username" maxlength="80" required></label>

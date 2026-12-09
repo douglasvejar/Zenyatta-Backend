@@ -5,6 +5,7 @@
   const base = cuentaPropia ? '/api/contable-cuenta' : '/api/contable';
   const acceso = panel.querySelector('[data-login]');
   const cerrarSesion = panel.querySelector('[data-salir]');
+  const tituloAcceso = panel.querySelector('[data-titulo-acceso]');
   async function solicitar(ruta, opciones = {}) {
     const respuesta = await fetch(ruta, {
       ...opciones,
@@ -25,7 +26,7 @@
   const formData = form => Object.fromEntries(new FormData(form));
   const post = (ruta, datos) => solicitar(base + ruta, { method: 'POST', body: JSON.stringify(datos) });
   const numero = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  let estado, previa, importacionRevision, fechaRevision, revision = 0, esperando = false, destinoExportacion;
+  let estado, previa, importacionRevision, fechaRevision, revision = 0, esperando = false, destinoExportacion, vistaActual = 'resumen';
   const importe = n => numero.format(n / 100) + ' ' + estado.libro.moneda;
 
   function tabla(encabezados, filas, columnasImporte = []) {
@@ -61,6 +62,8 @@
     catalogo.replaceChildren();
     acceso.hidden = false;
     cerrarSesion.hidden = true;
+    tituloAcceso.hidden = false;
+    vistaActual = 'resumen';
     status.textContent = '';
   }
 
@@ -87,6 +90,7 @@
     const solicitud = ++revision;
     const datos = await solicitar(base + '/' + id);
     if (solicitud !== revision || catalogo.querySelector('[data-libro]').value !== id) return;
+    if (estado?.libro.id !== id) vistaActual = 'resumen';
     estado = datos;
     estado.filtros = filtros || { cliente: '', desde: datos.hoy.slice(0, 4) + '-01-01', hasta: datos.hoy };
     previa = importacionRevision = null;
@@ -96,10 +100,12 @@
   function renderLibro() {
     origenImportacion = 'lista';
     const { libro, cuentas, movimientos, filtros, hoy } = estado;
+    tituloAcceso.hidden = true;
     if (!libro.inicio) {
       contenido.innerHTML = `
-        <h2>${esc(libro.nombre)}</h2>
-        <h3>Configurar cuenta Contable</h3>
+        <section class="ct-configuracion">
+        <h1>${esc(libro.nombre)}</h1>
+        <h2>Configurar cuenta Contable</h2>
         <form data-configuracion class="ct-form">
           <label>Origen de los cierres <select name="origen"><option value="manual">Excel, lista o foto</option>
             <option value="grupo">Balance General de un grupo Ludox</option></select></label>
@@ -108,14 +114,34 @@
           <label>Inicio del registro <input name="inicio" type="date" max="${hoy}" required></label>
           <label>Moneda <select name="moneda"><option>USD</option><option>BS</option></select></label>
           ${boton('Guardar configuración')}
-        </form>`;
+        </form></section>`;
       return;
     }
     const clientes = [...new Set(cuentas.map(c => c.cliente))].sort((a, b) => a.localeCompare(b, 'es'));
     const pendientes = cuentas.filter(c => c.saldo);
     const listaClientes = clientes.map(c => opcion(c, c)).join('');
     contenido.innerHTML = `
-      <div class="ct-block"><h2>${esc(libro.nombre)}</h2><p class="ct-muted">${libro.grupo ? 'Origen · Balance General de ' + esc(libro.grupo) : 'Importación manual'} · ${esc(libro.moneda)}</p>
+      <div class="ct-encabezado-cuenta">
+        <h1>${esc(libro.nombre)}</h1>
+        <p class="ct-muted">${libro.grupo ? 'Balance General de ' + esc(libro.grupo) : 'Importación manual'} <span class="ct-moneda">${esc(libro.moneda)}</span></p>
+      </div>
+      <div class="ct-escritorio">
+      <aside class="ct-lateral" aria-label="Menú administrativo">
+        <nav aria-label="Secciones de Contable">
+          <button type="button" data-vista="resumen" aria-controls="ct-resumen">Estado de cuentas</button>
+          <button type="button" data-vista="cierres" aria-controls="ct-cierres">Cierres semanales</button>
+          <button type="button" data-vista="movimientos" aria-controls="ct-movimientos">Cobros y pagos</button>
+        </nav>
+        <div class="ct-acciones">
+          <h2>Acciones rápidas</h2>
+          <button type="button" data-registrar="cobro">Registrar cobro</button>
+          <button type="button" data-registrar="pago">Registrar pago</button>
+          <button type="button" data-importar-atajo>Importar semana</button>
+          <button type="button" data-excel>Descargar Excel</button>
+        </div>
+      </aside>
+      <section class="ct-area" id="ct-cierres" data-area="cierres" aria-labelledby="ct-titulo-cierres" hidden>
+      <h2 id="ct-titulo-cierres" tabindex="-1">Cierres semanales</h2>
       ${libro.grupo ? `<form data-previa class="ct-form"><label>Fecha dentro de la semana <input type="date" name="fecha" min="${esc(libro.inicio)}" max="${hoy}" required></label>
         ${boton('Revisar cierre')}</form>` : ''}
       <details class="ct-block" ${libro.grupo ? '' : 'open'}>
@@ -137,8 +163,9 @@
           ${boton('Revisar importación')}
         </form>
       </details>
-      <div data-previa-resultado></div></div>
-      <div class="ct-block"><h2>Registrar movimiento</h2>
+      <div data-previa-resultado></div></section>
+      <section class="ct-area" id="ct-movimientos" data-area="movimientos" aria-labelledby="ct-titulo-movimientos" hidden>
+      <h2 id="ct-titulo-movimientos" tabindex="-1">Registrar movimiento</h2>
       <form data-mov class="ct-form">
         <label>Tipo <select name="tipo">${Object.entries(etiquetas).map(([v, n]) => opcion(v, n)).join('')}</select></label>
         <label data-partida>Cuenta pendiente <select name="cuenta">
@@ -156,20 +183,31 @@
         <label data-metodo>Método <input name="metodo" maxlength="100" placeholder="Transferencia, efectivo…"></label>
         <label>Referencia o nota <input name="referencia" maxlength="240"></label>
         ${boton('Guardar movimiento')}
-      </form></div>
-      <div class="ct-block"><h2>Estado de cuentas</h2>
+      </form></section>
+      <section class="ct-area" id="ct-resumen" data-area="resumen" aria-labelledby="ct-titulo-resumen">
+        <h2 id="ct-titulo-resumen" tabindex="-1">Estado de cuentas</h2>
         <form data-filtros class="ct-form"><label>Cliente <select name="cliente">${opcion('', 'Todos')}${listaClientes}</select></label>
           <label>Desde <input name="desde" type="date" required value="${filtros.desde}"></label>
           <label>Hasta <input name="hasta" type="date" required value="${filtros.hasta}"></label>
           ${boton('Aplicar filtros')}
           ${boton('Mes actual', 'type="button" data-periodo="mes"')}
           ${boton('Año actual', 'type="button" data-periodo="anio"')}
-          ${boton('Descargar Excel', 'type="button" data-excel')}
         </form><div data-informe></div>
+      </section>
       </div>`;
     contenido.querySelector('[data-filtros] select').value = filtros.cliente;
     ajustarMovimiento();
     renderInforme();
+    mostrarVista(vistaActual);
+  }
+
+  function mostrarVista(vista, enfocar = false) {
+    vistaActual = vista;
+    for (const area of contenido.querySelectorAll('[data-area]')) area.hidden = area.dataset.area !== vista;
+    for (const botonNav of contenido.querySelectorAll('[data-vista]')) {
+      botonNav.setAttribute('aria-pressed', botonNav.dataset.vista === vista ? 'true' : 'false');
+    }
+    if (enfocar) contenido.querySelector('[data-area]:not([hidden]) h2')?.focus();
   }
 
   function ajustarMovimiento() {
@@ -462,6 +500,20 @@
   });
 
   panel.addEventListener('click', event => {
+    if (event.target.matches('[data-vista]')) mostrarVista(event.target.dataset.vista, true);
+    if (event.target.matches('[data-registrar]') && !esperando) {
+      mostrarVista('movimientos');
+      const form = contenido.querySelector('[data-mov]');
+      form.elements.tipo.value = event.target.dataset.registrar;
+      ajustarMovimiento();
+      form.elements.cuenta.focus();
+    }
+    if (event.target.matches('[data-importar-atajo]')) {
+      mostrarVista('cierres');
+      const opciones = contenido.querySelector('[data-importar]').closest('details');
+      opciones.open = true;
+      opciones.querySelector('summary').focus();
+    }
     if (event.target.matches('[data-plantilla]')) operar(descargarPlantilla);
     if (event.target.matches('[data-salir]') && !esperando) mostrarAcceso();
     if (event.target.matches('[data-confirmar]') && previa) {
