@@ -69,7 +69,7 @@ async function supervisarTurno() {
       require('./services/whatsappSesionesGrupo').arrancarSesionesGuardadas()
         .catch(e => console.error('[whatsapp-worker] Sesiones de grupos:', e.message));
     } else if (!obtenido && tieneTurno) {
-      return apagar();
+      return apagar(1);
     }
   } catch (e) {
     console.error('[whatsapp-worker] No se pudo renovar el turno:', e.message);
@@ -81,18 +81,18 @@ if (activo) {
   supervisarTurno();
   // Supervisa también si una consulta queda pendiente y el turno va a vencer.
   const vigilante = setInterval(() => {
-    if (tieneTurno && Date.now() - ultimoTurno >= 22_000) apagar();
+    if (tieneTurno && Date.now() - ultimoTurno >= 22_000) apagar(1);
   }, 1000);
   vigilante.unref();
 }
 
-async function apagar() {
+async function apagar(codigo = 0) {
   if (apagando) return;
   apagando = true;
   clearTimeout(reintento);
   clearTimeout(latido);
   servidor.close();
-  const limite = setTimeout(() => process.exit(0), 8000);
+  const limite = setTimeout(() => process.exit(codigo), 8000);
   if (tieneTurno) {
     await Promise.allSettled([
       require('./services/whatsappBot').apagarConexion(),
@@ -101,7 +101,18 @@ async function apagar() {
     await require('./db').query("DELETE FROM whatsapp_sesion_turno WHERE scope = 'worker' AND dueno = $1", [dueno]).catch(() => {});
   }
   clearTimeout(limite);
-  process.exit(0);
+  process.exit(codigo);
 }
-process.on('SIGTERM', apagar);
-process.on('SIGINT', apagar);
+process.on('SIGTERM', () => apagar());
+process.on('SIGINT', () => apagar());
+process.on('unhandledRejection', error => {
+  const pila = String(error?.stack ?? '');
+  // Baileys lanza desde el reintento de descifrado sin esperar esa promesa.
+  if (error?.isBoom && error.data === 400 &&
+      /@whiskeysockets\/baileys\/lib\/Socket\/messages-recv\.js:661:\d+/.test(pila)) {
+    console.warn('[whatsapp-worker] WhatsApp rechazó un reintento de recepción (400).');
+    return;
+  }
+  console.error('[whatsapp-worker] Rechazo inesperado. Reiniciando el servicio.');
+  void apagar(1);
+});
