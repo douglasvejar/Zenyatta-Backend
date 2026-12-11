@@ -230,8 +230,9 @@ async function resolverNumeroRealDelRemitente(sock, msg, participantJid) {
     // 1) Algunas versiones de Baileys ya mandan el JID "alterno" (el de
     //    verdad, con el número de teléfono) junto al de LID, en la propia
     //    clave del mensaje entrante.
-    const alterno = msg.key && (msg.key.participantAlt || msg.key.participantPn);
-    if (typeof alterno === 'string' && alterno.includes('@')) return alterno;
+    const alternos = [msg.key?.participantPn, msg.key?.senderPn, msg.key?.participantAlt];
+    const alterno = alternos.map(jid => normalizarIdentidadWhatsApp(jid)).find(jid => jid?.endsWith('@s.whatsapp.net'));
+    if (alterno) return alterno;
 
     // 2) El mapa LID <-> número real que Baileys arma solo, a medida que
     //    va viendo la actividad de ese grupo (signalRepository.lidMapping).
@@ -635,29 +636,41 @@ async function avisarFoto(sock, jid, imagen, caption, intento = 1) {
 
 // Ayudas que el bot de jugadas del chat necesita de este archivo (quién es el remitente real y quién es administrador). Las usan
 // tanto la conexión general como las conexiones propias por grupo (whatsappSesionesGrupo.js).
+function normalizarIdentidadWhatsApp(jid, dominio = 's.whatsapp.net') {
+  if (typeof jid !== 'string') return null;
+  const id = jid.trim();
+  if (/^\+?\d+$/.test(id)) return id.replace(/^\+/, '') + '@' + dominio;
+  const partes = /^(\d+)(?::\d+)?@(s\.whatsapp\.net|c\.us|lid|hosted|hosted\.lid)$/.exec(id);
+  if (!partes) return null;
+  const servidor = partes[2].endsWith('lid') ? 'lid' : 's.whatsapp.net';
+  return partes[1] + '@' + servidor;
+}
+
 function crearAyudasJugadasChat(sock, msg) {
   return {
     resolverRemitente: jid => resolverNumeroRealDelRemitente(sock, msg, jid),
     esAdministradorDelChat: async (jidReal, fromMe, informarError = false) => {
       const chat = msg.key && msg.key.remoteJid;
       if (!chat || !sock || typeof sock.groupMetadata !== 'function') return false;
-      const normalizarJid = jid => {
-        if (typeof jid !== 'string') return null;
-        const id = jid.trim();
-        if (/^\+?\d+$/.test(id)) return id.replace(/^\+/, '') + '@s.whatsapp.net';
-        return id.includes('@') ? id.replace(/:\d+@/, '@').replace(/@c\.us$/, '@s.whatsapp.net') : null;
-      };
-      const candidatos = [msg.key.participant, msg.key.participantAlt, msg.key.participantPn, jidReal];
-      if (fromMe) candidatos.push(sock.user?.id, sock.user?.lid, sock.user?.jid, sock.user?.phoneNumber);
-      const remitente = new Set(candidatos.map(normalizarJid).filter(Boolean));
+      const clave = msg.key;
+      const candidatos = [
+        clave.participant, clave.participantAlt, clave.participantPn, clave.senderPn, jidReal,
+        normalizarIdentidadWhatsApp(clave.participantLid, 'lid'),
+        normalizarIdentidadWhatsApp(clave.senderLid, 'lid')
+      ];
+      if (fromMe) {
+        candidatos.push(sock.user?.id, normalizarIdentidadWhatsApp(sock.user?.lid, 'lid'), sock.user?.jid, sock.user?.phoneNumber);
+      }
+      const remitente = new Set(candidatos.map(jid => normalizarIdentidadWhatsApp(jid)).filter(Boolean));
       if (!remitente.size) return false;
-      const coincide = (...jids) => jids.some(jid => remitente.has(normalizarJid(jid)));
+      const coincide = (...jids) => jids.some(jid => remitente.has(normalizarIdentidadWhatsApp(jid)));
       try {
         const metadata = await sock.groupMetadata(chat);
-        if (coincide(metadata?.owner, metadata?.ownerJid)) return true;
+        if (coincide(metadata?.owner, metadata?.ownerJid, metadata?.ownerPn,
+          normalizarIdentidadWhatsApp(metadata?.ownerLid, 'lid'))) return true;
         return !!metadata?.participants?.some(p =>
           (p.admin === 'admin' || p.admin === 'superadmin' || p.isAdmin === true || p.isSuperAdmin === true) &&
-          coincide(p.id, p.lid, p.jid, p.phoneNumber, p.pn)
+          coincide(p.id, normalizarIdentidadWhatsApp(p.lid, 'lid'), p.jid, p.phoneNumber, p.pn)
         );
       } catch (e) {
         if (informarError) throw e;

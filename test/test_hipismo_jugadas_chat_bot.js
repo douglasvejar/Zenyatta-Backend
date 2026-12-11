@@ -792,6 +792,20 @@ const textoDe = e => e.contenido.text;
     corteConAlias.key.participantAlt = '11111111111@s.whatsapp.net';
     check(!await permisosConAlias.esAdministradorDelChat(corteConAlias.key.participant, false),
       'un teléfono alternativo que no coincide no recibe acceso a los saldos');
+    delete corteConAlias.key.participantAlt;
+    corteConAlias.key.senderPn = '11122233344:4@s.whatsapp.net';
+    check(await permisosConAlias.esAdministradorDelChat(corteConAlias.key.participant, false),
+      'Corte reconoce al administrador externo cuando el número llega en senderPn con sufijo de dispositivo');
+    const permisosPorLid = whatsappBot.crearAyudasJugadasChat({
+      ...sock, groupMetadata: async () => ({ participants: [{ id: '43210@lid', admin: 'superadmin' }] })
+    }, { key: { remoteJid: nacionales, participant: '11122233344@s.whatsapp.net', participantLid: '43210' } });
+    check(await permisosPorLid.esAdministradorDelChat(null, false),
+      'Corte reconoce al administrador externo por el LID alternativo del mensaje');
+    const permisosSinRol = whatsappBot.crearAyudasJugadasChat({
+      ...sock, groupMetadata: async () => ({ participants: [{ id: '43210@lid' }] })
+    }, { key: { remoteJid: nacionales, participantLid: '43210' } });
+    check(!await permisosSinRol.esAdministradorDelChat(null, false),
+      'un alias válido de un integrante sin rol de administrador no autoriza Corte');
     await pedirBalance(americanas, 'corte', true);
     check(balancesPedidos === 0, 'el balance se reserva a administradores del chat habilitado');
     for (const palabra of ['Act', 'corte', ' totales ']) {
