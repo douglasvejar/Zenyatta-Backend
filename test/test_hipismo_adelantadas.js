@@ -493,7 +493,7 @@ function ejecutarQuery(text, params) {
   }
 
   // ---- Caballos retirados ("Ret:") de la carrera (06-10-2026) ----
-  if (/^SELECT ret FROM hipismo_planos WHERE grupo_id = \$1 AND hipodromo_nombre = \$2 AND carrera_numero = \$3 AND fecha = \$4/i.test(sql)) {
+  if (/SELECT ret FROM hipismo_planos WHERE grupo_id = \$1 AND hipodromo_nombre = \$2 AND carrera_numero = \$3 AND fecha = \$4/i.test(sql)) {
     const [grupoId, hipodromoNombre, carreraNumero, fecha] = params;
     const filas = TABLAS.hipismo_planos.filter(p =>
       p.grupo_id === grupoId && p.hipodromo_nombre === hipodromoNombre &&

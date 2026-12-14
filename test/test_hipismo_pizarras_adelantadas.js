@@ -42,6 +42,9 @@ const TABLAS = {
 
 function ejecutarQuery(text, params) {
   const sql = text.replace(/\s+/g, ' ').trim();
+  if (sql.startsWith('SELECT * FROM hipismo_pizarra_retiros') ||
+      sql.includes('FROM hipismo_tercios_adelantadas_jugadas')) return { rows: [] };
+
   if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [] };
 
   // ---- GET /pizarras: Tercios/Remate (vacíos en esta prueba) ----

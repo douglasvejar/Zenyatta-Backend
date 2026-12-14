@@ -54,10 +54,24 @@ const TABLAS = {
 
 function ejecutarQuery(text, params) {
   const sql = text.replace(/\s+/g, ' ').trim();
+  if (sql.startsWith('SELECT * FROM hipismo_pizarra_retiros') ||
+      sql.includes('FROM hipismo_tercios_adelantadas_jugadas')) return { rows: [] };
+
   if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [] };
 
+  if (sql.startsWith('SELECT pg_advisory_xact_lock') || sql.startsWith('INSERT INTO hipismo_pizarra_retiros')) return { rows: [] };
+  if (sql.startsWith('SELECT * FROM hipismo_planos WHERE grupo_id') || sql.startsWith('SELECT * FROM hipismo_remates WHERE grupo_id')) {
+    const tabla = sql.includes('FROM hipismo_planos') ? TABLAS.hipismo_planos : TABLAS.hipismo_remates;
+    return { rows: tabla.filter(p => p.grupo_id === params[0] && p.hipodromo_nombre === params[1] &&
+      p.carrera_numero === params[2] && p.fecha === params[3]) };
+  }
+  if (sql.startsWith('UPDATE hipismo_planos SET pizarra = $1, ret = $2')) {
+    const [pizarra, ret, comision_total, texto_resultado, id] = params;
+    Object.assign(TABLAS.hipismo_planos.find(p => p.id === id), { pizarra, ret, comision_total, texto_resultado });
+    return { rows: [] };
+  }
   // ---- GET /pizarras ----
-  if (/^SELECT p\.id, p\.fecha, p\.hipodromo_nombre, p\.carrera_numero, p\.pizarra, p\.comision_total, \(SELECT COUNT\(\*\)::int FROM hipismo_tickets t WHERE t\.plano_id = p\.id\) AS cantidad FROM hipismo_planos p WHERE p\.grupo_id = \$1 AND p\.fecha BETWEEN \$2 AND \$3/i.test(sql)) {
+  if (/^SELECT p\.id, p\.fecha, p\.hipodromo_nombre, p\.carrera_numero, p\.pizarra, p\.comision_total, \(SELECT COUNT\(\*\)::int FROM hipismo_tickets t WHERE t\.plano_id = p\.id\) AS cantidad, p.ret FROM hipismo_planos p WHERE p\.grupo_id = \$1 AND p\.fecha BETWEEN \$2 AND \$3/i.test(sql)) {
     const [grupoId, desde, hasta] = params;
     const filas = TABLAS.hipismo_planos
       .filter(p => p.grupo_id === grupoId && p.fecha >= desde && p.fecha <= hasta)
@@ -142,7 +156,7 @@ function ejecutarQuery(text, params) {
   }
 
   // ---- hipismo_tickets: lookup + update ----
-  if (/^SELECT \* FROM hipismo_tickets WHERE plano_id = \$1 ORDER BY creado_en$/i.test(sql)) {
+  if (/^SELECT \* FROM hipismo_tickets WHERE plano_id = \$1 ORDER BY creado_en(?: FOR UPDATE)?$/i.test(sql)) {
     const [planoId] = params;
     return { rows: TABLAS.hipismo_tickets.filter(t => t.plano_id === planoId).sort((a, b) => a.creado_en - b.creado_en) };
   }
@@ -159,7 +173,7 @@ function ejecutarQuery(text, params) {
   }
 
   // ---- hipismo_adelantadas_jugadas: ninguna pendiente en estas pruebas ----
-  if (/^SELECT j\.\* FROM hipismo_adelantadas_jugadas j JOIN hipismo_adelantadas_planos p ON p\.id = j\.plano_id WHERE j\.grupo_id = \$1 AND p\.hipodromo_nombre = \$2 AND j\.carrera_numero = \$3 AND p\.fecha = \$4 AND j\.estado = 'pendiente'/i.test(sql)) {
+  if (/^SELECT j\.\* FROM hipismo_adelantadas_jugadas j JOIN hipismo_adelantadas_planos p ON p\.id = j\.plano_id WHERE j\.grupo_id = \$1 AND p\.hipodromo_nombre = \$2 AND j\.carrera_numero = \$3 AND p\.fecha = \$4 /i.test(sql)) {
     return { rows: [] };
   }
 
@@ -183,7 +197,7 @@ function ejecutarQuery(text, params) {
   }
 
   // ---- hipismo_remate_apuestas: lookup + update ----
-  if (/^SELECT \* FROM hipismo_remate_apuestas WHERE remate_id = \$1 ORDER BY creado_en$/i.test(sql)) {
+  if (/^SELECT \* FROM hipismo_remate_apuestas WHERE remate_id = \$1 ORDER BY creado_en(?: FOR UPDATE)?$/i.test(sql)) {
     const [remateId] = params;
     return { rows: TABLAS.hipismo_remate_apuestas.filter(a => a.remate_id === remateId).sort((a, b) => a.creado_en - b.creado_en) };
   }
@@ -207,7 +221,7 @@ function ejecutarQuery(text, params) {
   if (/^SELECT t\.id, t\.cliente_nombre, t\.banquero_nombre, t\.modalidad, t\.caballo, t\.monto, t\.resultado_jugador, t\.resultado_banquero, t\.sin_comision, p\.hipodromo_nombre, p\.carrera_numero FROM hipismo_tickets t JOIN hipismo_planos p ON p\.id = t\.plano_id WHERE t\.grupo_id = \$1 AND p\.fecha = \$2$/i.test(sql)) {
     return { rows: [] };
   }
-  if (/^SELECT a\.id, a\.cliente_nombre, a\.caballo, a\.numero_ejemplar, a\.monto, r\.hipodromo_nombre, r\.carrera_numero, r\.numero_ganador, r\.hubo_ganador FROM hipismo_remate_apuestas a JOIN hipismo_remates r ON r\.id = a\.remate_id WHERE a\.grupo_id = \$1 AND r\.fecha = \$2 AND r\.modo <> 'manual'$/i.test(sql)) {
+  if (/^SELECT a\.id, a\.cliente_nombre, a\.caballo, a\.numero_ejemplar, a\.monto, a\.resultado, r\.hipodromo_nombre, r\.carrera_numero, r\.numero_ganador, r\.hubo_ganador FROM hipismo_remate_apuestas a JOIN hipismo_remates r ON r\.id = a\.remate_id WHERE a\.grupo_id = \$1 AND r\.fecha = \$2 AND r\.modo <> 'manual'$/i.test(sql)) {
     const [grupoId, fecha] = params;
     const filas = TABLAS.hipismo_remate_apuestas
       .map(a => ({ a, r: TABLAS.hipismo_remates.find(rr => rr.id === a.remate_id) }))
@@ -425,6 +439,18 @@ function check(cond, msg) {
   check(!!filaNet, '7) GET /pizarras trae el plano-net nuevo');
   // 100 (bruto) - 10 (JUAN, 5% de 200) - 4 (LUIS, 2% de 200) = 86.
   check(filaNet && filaNet.montoTotal === 86, `7) La comisión NETA descuenta el % propio de cliente Y banquero (esperado 86, salió ${filaNet && filaNet.montoTotal})`);
+
+  const editarCarrera = handlerDe('put', '/pizarras/carrera');
+  const editarRet = ret => invocarRuta(editarCarrera, reqBase(GRUPO_ID, {
+    body: { fecha: '2026-09-29', hipodromoNombre: 'La Rinconada', carreraNumero: 3, pizarra: '5.3.1', ret }
+  }));
+  const conRet = await editarRet('5');
+  check(conRet._status === 200 && tk1.resultado_jugador === 0 && tk1.resultado_banquero === 0,
+    '8) Retirar al ganador anula su jugada');
+  check(conRet._json.pizarra === '3.1' && tk2.resultado_jugador > 0, '8) La llegada corregida premia al caballo que sube');
+  const sinRet = await editarRet('');
+  check(sinRet._status === 200 && tk1.resultado_jugador > 0 && sinRet._json.ret === '',
+    '8) Borrar el retirado y corregir la llegada restaura el premio');
 
   console.log('\n' + pasaron + ' pruebas OK, ' + fallaron + ' fallaron.');
   process.exit(fallaron > 0 ? 1 : 0);

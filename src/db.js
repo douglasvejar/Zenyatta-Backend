@@ -235,6 +235,17 @@ pool.query(`create table if not exists tickets_estado_manual (
 // services/hipismoHipodromosDefecto.js. Nunca tumba el arranque: si algo falla, solo avisa en el log.
 require('./services/hipismoHipodromosDefecto').sembrarGruposExistentes({ query: (t, p) => pool.query(t, p) });
 
+pool.query(`CREATE TABLE IF NOT EXISTS hipismo_pizarra_retiros (
+  grupo_id uuid NOT NULL REFERENCES grupos(id) ON DELETE CASCADE,
+  hipodromo_nombre text NOT NULL,
+  carrera_numero integer NOT NULL,
+  fecha date NOT NULL,
+  ret text NOT NULL,
+  PRIMARY KEY (grupo_id, hipodromo_nombre, carrera_numero, fecha)
+)`)
+  .then(() => pool.query('ALTER TABLE hipismo_adelantadas_jugadas ADD COLUMN IF NOT EXISTS resultado_antes_retiro jsonb'))
+  .catch(err => console.error('No se pudo crear el registro de retirados de hipismo:', err.message));
+
 async function query(text, params) {
   return pool.query(text, params);
 }

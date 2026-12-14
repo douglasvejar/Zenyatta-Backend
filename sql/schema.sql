@@ -2475,3 +2475,12 @@ alter table hipismo_chat_observaciones add column if not exists interpretacion t
 alter table hipismo_chat_observaciones add column if not exists texto_original text;
 alter table hipismo_chat_observaciones add column if not exists respuesta_original text;
 alter table hipismo_chat_observaciones add column if not exists requiere_revision boolean not null default false;
+CREATE TABLE IF NOT EXISTS hipismo_pizarra_retiros (
+  grupo_id uuid NOT NULL REFERENCES grupos(id) ON DELETE CASCADE,
+  hipodromo_nombre text NOT NULL,
+  carrera_numero integer NOT NULL,
+  fecha date NOT NULL,
+  ret text NOT NULL,
+  PRIMARY KEY (grupo_id, hipodromo_nombre, carrera_numero, fecha)
+);
+ALTER TABLE hipismo_adelantadas_jugadas ADD COLUMN IF NOT EXISTS resultado_antes_retiro jsonb;

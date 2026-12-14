@@ -4107,6 +4107,7 @@
     <section class="vista" id="vista-revTablasMarcas">
       <div class="card">
         <h2>🏅 Tablas y Marcas Premiadas</h2>
+        <p class="desc">Si un caballo premiado o cobrado fue retirado, abre la carrera en Pizarras y agrégalo en «Caballos retirados».</p>
         <p class="desc">Pantalla de <b>revisión</b>: las Tablas Fijas y Marcas que ya tienen pizarra, por carrera y por cliente, con el saldo real del cliente y de cada banca (ya descontado el %). <b>No suma ni duplica</b> ningún saldo ni comisión: es solo para revisar estas jugadas aparte.</p>
         <div class="subnav" id="selectorSemanaRevTablasMarcas">
           <button type="button" class="activo" data-semana="actual" onclick="cambiarSemanaRev('revTablasMarcas', 'actual', this)">Semana actual</button>
@@ -17811,20 +17812,7 @@ async function pintarEliminarWinnersDia() {
 //     "Eliminar Winners"); la tarjeta pasa a mostrar "⏳ Pendiente de
 //     pizarra" con un botón "Cargar pizarra" en vez de "Editar".
 //
-// ACTUALIZACIÓN 01-10-2026 (segunda ronda, tras ver la pantalla en
-// producción — ver la nota grande "ACTUALIZACIÓN... (segunda ronda)" en
-// routes/hipismo.js para el detalle completo del lado del servidor):
-//   - Jugadas Adelantadas AHORA SÍ aparece acá (tipo:'adelantadas'), como
-//     una tarjeta más por carrera — se edita/elimina con su PROPIO par de
-//     endpoints (PUT/DELETE /pizarras/adelantadas, por fecha+hipódromo+
-//     carrera en vez de por :id, porque acá no hay una sola fila sino
-//     varias jugadas). Winners se confirmó que NO entra (no tiene pizarra
-//     ni se calcula nada del lado del servidor).
-//   - "Aplicar a todas" ahora tiene un checkbox por cada modalidad
-//     presente en la carrera (todos marcados por default) — en palabras
-//     del usuario: "elegir a quien aplica esos cambios... los que no
-//     seleccione se quedan con la pizarra que ya tenian cargada desde
-//     planos". Antes aplicaba SIEMPRE a todas sin poder elegir.
+// La llegada y los retirados se guardan juntos para todas las jugadas de la carrera.
 //
 // Mismo patrón Desde/Hasta que Montos Apostados (desde/hasta vacíos la
 // primera vez -> el servidor calcula su propio default y lo devuelve en
@@ -17832,8 +17820,8 @@ async function pintarEliminarWinnersDia() {
 // abarcar varios) antes de hipódromo > carrera, igual que "Eliminar
 // Winners" arriba.
 let PIZARRAS_ACTUAL = null; // última respuesta cruda del servidor (filas sin agrupar)
-let PIZARRAS_EDITANDO = null; // "tipo:id" (o "todas:fecha:hipodromo:carrera") de lo que tiene el campo de pizarra abierto, o null
-const TIPO_TEXTO_PIZARRA = { tercios: 'Tercios', remate: 'Remate', adelantadas: 'Jugadas Adelantadas' };
+let PIZARRAS_EDITANDO = null; // "tipo:id" de la tarjeta abierta
+const TIPO_TEXTO_PIZARRA = { terciosAdelantados: 'Tercios adelantados', tercios: 'Tercios', remate: 'Remate', adelantadas: 'Jugadas Adelantadas' };
 
 function cargarPizarras() { pintarPizarras(); }
 
@@ -17893,19 +17881,10 @@ function renderPizarras() {
         if (!porCarrera.has(f.carreraNumero)) porCarrera.set(f.carreraNumero, []);
         porCarrera.get(f.carreraNumero).push(f);
       });
-      const hipodromoJs = hipodromoNombre.replace(/'/g, "\\'");
       const carrerasHtml = Array.from(porCarrera.keys()).sort((a, b) => a - b).map(numCarrera => {
         const modalidades = porCarrera.get(numCarrera);
         const tarjetas = modalidades.map(f => tarjetaPizarraHtml(f)).join('');
-        // "Aplicar a todas" solo tiene sentido cuando esta carrera tiene
-        // MÁS de una modalidad cargada — con una sola no hay "las demás"
-        // a las que aplicar.
-        const claveTodas = `todas:${fecha}:${hipodromoNombre}:${numCarrera}`;
-        const botonTodas = modalidades.length > 1 && PIZARRAS_EDITANDO !== claveTodas
-          ? `<div class="pz-todas"><button class="btn btn-secundario" type="button" onclick="abrirAplicarATodasPizarra('${fecha}', '${hipodromoJs}', ${numCarrera})">🔁 Misma pizarra para todas las modalidades</button></div>`
-          : '';
-        const formTodas = PIZARRAS_EDITANDO === claveTodas ? formAplicarATodasHtml(fecha, hipodromoNombre, numCarrera, modalidades) : '';
-        return `<div class="pz-carrera"><span class="pz-num">${numCarrera}ª</span><div class="pz-mods">${tarjetas}${botonTodas}${formTodas}</div></div>`;
+        return `<div class="pz-carrera"><span class="pz-num">${numCarrera}ª</span><div class="pz-mods">${tarjetas}</div></div>`;
       }).join('');
       htmlDia += `<div class="pz-hip"><div class="pz-hip-cab"><span class="pz-hip-nombre">🏟️ ${hipodromoNombre}</span><span class="pz-hip-n">${porCarrera.size} carrera${porCarrera.size === 1 ? '' : 's'}</span></div>${carrerasHtml}</div>`;
     });
@@ -17926,11 +17905,12 @@ function tarjetaPizarraHtml(f) {
       <div class="pz-info">
         <span class="pz-tipo">${TIPO_TEXTO_PIZARRA[f.tipo] || f.tipo}</span>
         ${estadoHtml}
+        ${f.ret ? `<span class="pz-meta">Retirados · ${escHtmlBq(f.ret)}</span>` : ''}
         <span class="pz-meta">${f.cantidad} jugada${f.cantidad === 1 ? '' : 's'} · ${formatMontoTabla(f.montoTotal)}</span>
       </div>
       <div class="pz-acc">
         <button class="btn btn-secundario" type="button" onclick="abrirEdicionPizarra('${f.tipo}', '${f.id}')">✏️ ${f.pendiente ? 'Cargar pizarra' : 'Editar'}</button>
-        ${f.pendiente ? '' : `<button class="btn btn-secundario" type="button" style="color:var(--danger);" onclick="eliminarPizarra('${f.tipo}', '${f.id}', '${hipodromoJs}', ${f.carreraNumero})">🗑️ Eliminar</button>`}
+        ${f.pendiente || f.tipo === 'terciosAdelantados' ? '' : `<button class="btn btn-secundario" type="button" style="color:var(--danger);" onclick="eliminarPizarra('${f.tipo}', '${f.id}', '${hipodromoJs}', ${f.carreraNumero})">🗑️ Eliminar</button>`}
       </div>
     </div>`;
 }
@@ -17939,11 +17919,13 @@ function formEditarPizarraHtml(f) {
   const valorActual = (f.pizarra || '').replace(/"/g, '&quot;');
   return `
     <div class="pz-edit">
-      <div class="fila" style="margin-bottom:6px;">
-        <input type="text" id="editPizarra_${f.tipo}_${f.id}" placeholder="Ej. 6.10.4.8.2" value="${valorActual}">
+      <div class="fila" style="margin-bottom:6px; flex-wrap:wrap;">
+        <label>Llegada <input type="text" id="editPizarra_${f.tipo}_${f.id}" placeholder="Ej. 6.10.4.8.2" value="${valorActual}"></label>
+        <label>Caballos retirados <input type="text" id="editRetiradosPizarra" placeholder="Ej. 3, 7" value="${String(f.ret || '').replace(/[^0-9, .;/-]/g, '')}"></label>
       </div>
+      <p class="pz-meta">Se recalculará toda la carrera. Las jugadas con retirados quedan en cero. Borra un número de la lista para volver a incluir ese caballo.</p>
       <div class="btn-fila">
-        <button class="btn btn-primario" type="button" onclick="guardarEdicionPizarra('${f.tipo}', '${f.id}')">💾 Guardar y recalcular</button>
+        <button class="btn btn-primario" type="button" onclick="guardarEdicionPizarra('${f.tipo}', '${f.id}', this)">Guardar y recalcular carrera</button>
         <button class="btn btn-secundario" type="button" onclick="cerrarEdicionPizarra()">Cancelar</button>
       </div>
     </div>`;
@@ -17967,42 +17949,32 @@ function filaPizarraDe(tipo, id) {
   return (PIZARRAS_ACTUAL || []).find(f => f.tipo === tipo && String(f.id) === String(id));
 }
 
-// Arma la URL/opciones correctas para PUT/DELETE de UNA fila de Pizarras
-// — Tercios/Remate van por su propio :id (PUT|DELETE /pizarras/<tipo>/:id,
-// como siempre); Jugadas Adelantadas (01-10-2026) no tiene un :id de una
-// sola fila (son varias jugadas), así que va por fecha+hipódromo+carrera:
-// PUT /pizarras/adelantadas con esos 3 datos + la pizarra en el body,
-// DELETE /pizarras/adelantadas con esos 3 datos en la query string.
-function apiPizarraUrlYOpciones(f, metodo, pizarra) {
+function apiEliminarPizarra(f) {
   if (f.tipo === 'adelantadas') {
-    if (metodo === 'DELETE') {
-      const qs = new URLSearchParams({ fecha: f.fecha, hipodromoNombre: f.hipodromoNombre, carreraNumero: f.carreraNumero }).toString();
-      return { url: `/api/hipismo/pizarras/adelantadas?${qs}`, opciones: { method: 'DELETE' } };
-    }
-    return {
-      url: `/api/hipismo/pizarras/adelantadas`,
-      opciones: { method: 'PUT', body: JSON.stringify({ fecha: f.fecha, hipodromoNombre: f.hipodromoNombre, carreraNumero: f.carreraNumero, pizarra }) }
-    };
+    const qs = new URLSearchParams({ fecha: f.fecha, hipodromoNombre: f.hipodromoNombre, carreraNumero: f.carreraNumero });
+    return `/api/hipismo/pizarras/adelantadas?${qs}`;
   }
-  if (metodo === 'DELETE') return { url: `/api/hipismo/pizarras/${f.tipo}/${f.id}`, opciones: { method: 'DELETE' } };
-  return { url: `/api/hipismo/pizarras/${f.tipo}/${f.id}`, opciones: { method: 'PUT', body: JSON.stringify({ pizarra }) } };
+  return `/api/hipismo/pizarras/${f.tipo}/${f.id}`;
 }
 
-async function guardarEdicionPizarra(tipo, id) {
-  const inp = document.getElementById(`editPizarra_${tipo}_${id}`);
-  const pizarra = (inp && inp.value || '').trim();
-  if (!pizarra) { alert('Escribe la pizarra (orden de llegada).'); return; }
+async function guardarEdicionPizarra(tipo, id, boton) {
   const f = filaPizarraDe(tipo, id);
-  if (!f) { alert('No se encontró esa carrera — recarga Pizarras e intenta de nuevo.'); return; }
-  const { url, opciones } = apiPizarraUrlYOpciones(f, 'PUT', pizarra);
+  if (!f) return;
+  const pizarra = document.getElementById(`editPizarra_${tipo}_${id}`).value.trim();
+  const ret = document.getElementById('editRetiradosPizarra').value.trim();
+  if (!pizarra) { alert('Escribe la pizarra (orden de llegada).'); return; }
+  boton.disabled = true;
   try {
-    await apiHipismo(url, opciones);
+    await apiHipismo('/api/hipismo/pizarras/carrera', {
+      method: 'PUT',
+      body: JSON.stringify({ fecha: f.fecha, hipodromoNombre: f.hipodromoNombre, carreraNumero: f.carreraNumero, pizarra, ret })
+    });
+    await pintarPizarras();
   } catch (e) {
-    alert('No se pudo guardar: ' + e.message);
-    return;
+    alert('No se pudo completar la operación: ' + e.message);
+  } finally {
+    boton.disabled = false;
   }
-  PIZARRAS_EDITANDO = null;
-  pintarPizarras();
 }
 
 async function eliminarPizarra(tipo, id, hipodromoNombre, carreraNumero) {
@@ -18015,81 +17987,12 @@ async function eliminarPizarra(tipo, id, hipodromoNombre, carreraNumero) {
   if (!confirm(`¿Eliminar la pizarra de ${hipodromoNombre}, ${carreraNumero}ta Carrera (${TIPO_TEXTO_PIZARRA[tipo] || tipo})? La carrera NO se borra — queda pendiente de pizarra, con sus jugadas sin decidir, hasta que cargues la llegada de nuevo.${avisoAdelantadas}`)) return;
   const f = filaPizarraDe(tipo, id);
   if (!f) { alert('No se encontró esa carrera — recarga Pizarras e intenta de nuevo.'); return; }
-  const { url, opciones } = apiPizarraUrlYOpciones(f, 'DELETE');
   try {
-    await apiHipismo(url, opciones);
+    await apiHipismo(apiEliminarPizarra(f), { method: 'DELETE' });
   } catch (e) {
     alert('No se pudo eliminar: ' + e.message);
     return;
   }
-  pintarPizarras();
-}
-
-// "Aplicar a todas" (01-10-2026, respuesta libre del usuario, ver la
-// nota grande de arriba): un checkbox por cada modalidad presente en la
-// carrera (todos marcados por default) — al guardar, llama PUT a cada
-// modalidad MARCADA, una tras otra; las que el operador desmarque "se
-// quedan con la pizarra que ya tenían cargada desde planos" (en sus
-// palabras). Si alguna falla a mitad de camino, avisa cuáles sí quedaron
-// guardadas antes de cortar (nunca deja la duda de "¿guardó algo o no?").
-function abrirAplicarATodasPizarra(fecha, hipodromoNombre, carreraNumero) {
-  PIZARRAS_EDITANDO = `todas:${fecha}:${hipodromoNombre}:${carreraNumero}`;
-  renderPizarras();
-  setTimeout(() => { const el = document.getElementById('editPizarraTodas'); if (el) el.focus(); }, 0);
-}
-
-function formAplicarATodasHtml(fecha, hipodromoNombre, carreraNumero, modalidades) {
-  const hipodromoJs = hipodromoNombre.replace(/'/g, "\\'");
-  const checkboxesHtml = modalidades.map(f => `
-    <label style="display:flex; align-items:center; gap:6px; margin-bottom:4px; font-size:13px; font-weight:400;">
-      <input type="checkbox" id="chkAplicarTodas_${f.tipo}" checked>
-      ${TIPO_TEXTO_PIZARRA[f.tipo] || f.tipo}
-    </label>`).join('');
-  // Aviso de Marcas bancadas (01-10-2026) solo si Adelantadas está entre
-  // las modalidades de esta carrera — ver la nota grande de
-  // guardarResolucionAdelantadas en routes/hipismo.js.
-  const avisoAdelantadas = modalidades.some(f => f.tipo === 'adelantadas')
-    ? `<div style="font-size:12px; color:var(--danger); margin:4px 0 6px;">⚠️ Si incluyes Jugadas Adelantadas y alguna Marca ya estaba bancada, pierde su banqueo (hay que rebancarla con el resultado corregido).</div>`
-    : '';
-  return `
-    <div style="margin:4px 0 10px; padding:10px; border:1px dashed var(--card-border); border-radius:8px;">
-      <div style="font-size:12px; color:var(--text-dim); margin-bottom:6px;">Elige a qué modalidades aplicar la MISMA pizarra nueva — las que desmarques se quedan con la pizarra que ya tenían cargada desde planos.</div>
-      ${checkboxesHtml}
-      ${avisoAdelantadas}
-      <div class="fila" style="margin:6px 0;">
-        <input type="text" id="editPizarraTodas" placeholder="Ej. 6.10.4.8.2">
-      </div>
-      <div class="btn-fila">
-        <button class="btn btn-primario" type="button" onclick="guardarAplicarATodasPizarra('${fecha}', '${hipodromoJs}', ${carreraNumero})">💾 Guardar y recalcular las marcadas</button>
-        <button class="btn btn-secundario" type="button" onclick="cerrarEdicionPizarra()">Cancelar</button>
-      </div>
-    </div>`;
-}
-
-async function guardarAplicarATodasPizarra(fecha, hipodromoNombre, carreraNumero) {
-  const inp = document.getElementById('editPizarraTodas');
-  const pizarra = (inp && inp.value || '').trim();
-  if (!pizarra) { alert('Escribe la pizarra (orden de llegada).'); return; }
-  const modalidades = (PIZARRAS_ACTUAL || []).filter(f => f.fecha === fecha && f.hipodromoNombre === hipodromoNombre && f.carreraNumero === carreraNumero);
-  const seleccionadas = modalidades.filter(f => {
-    const chk = document.getElementById(`chkAplicarTodas_${f.tipo}`);
-    return chk ? chk.checked : true;
-  });
-  if (!seleccionadas.length) { alert('Marca al menos una modalidad.'); return; }
-  const guardadas = [];
-  for (const f of seleccionadas) {
-    const { url, opciones } = apiPizarraUrlYOpciones(f, 'PUT', pizarra);
-    try {
-      await apiHipismo(url, opciones);
-      guardadas.push(TIPO_TEXTO_PIZARRA[f.tipo] || f.tipo);
-    } catch (e) {
-      alert(`Se guardó ${guardadas.join(', ') || 'ninguna modalidad todavía'} pero falló ${TIPO_TEXTO_PIZARRA[f.tipo] || f.tipo}: ${e.message}`);
-      PIZARRAS_EDITANDO = null;
-      pintarPizarras();
-      return;
-    }
-  }
-  PIZARRAS_EDITANDO = null;
   pintarPizarras();
 }
 
