@@ -1461,6 +1461,16 @@
   .rev-banca .rev-b .rev-bm { text-align: right; font-weight: 800; }
   .rev-tabla tr.rev-sin-banca td { background: rgba(255, 193, 7, 0.12); }
   .rev-etiqueta { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 8px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--card-border); color: var(--text-dim); }
+  .rev-ejemplar {
+    display: inline-block;
+    padding: 0.06em 0.38em;
+    border: 1px solid #d2a344;
+    border-radius: 0.35em;
+    background: #fff0bf;
+    color: #402800;
+    font-weight: 800;
+    white-space: nowrap;
+  }
   .rev-etiqueta.rev-tf { background: #e6f0ff; border-color: #b7cff5; color: #1f4f9f; }
   .rev-etiqueta.rev-marca { background: #f3e8ff; border-color: #d4b8f5; color: #6b2fa8; }
   .rev-aviso { font-size: 11.5px; color: var(--danger); font-weight: 700; }
@@ -17687,9 +17697,13 @@ function filaRevTablaMarca(j) {
   const esTf = j.tipo === 'tf';
   const aviso = j.cuadra === false ? '<div class="rev-aviso">⚠️ No cuadra con la banca</div>' : '';
   const clase = j.resultadoCliente > 0 ? 'rev-gano' : (j.resultadoCliente < 0 ? 'rev-perdio' : '');
+  const descripcion = escRev(j.jugada.replace(/^(Marca|Tabla Fija) /, ''));
+  const jugada = esTf
+    ? descripcion.replace(/\bN°\s*(\d+)\b/u, '<strong class="rev-ejemplar">Caballo $1</strong>')
+    : descripcion;
   return `<tr class="${clase} ${j.sinBanqueo ? 'rev-sin-banca' : ''}">
     <td class="rev-cli">${escRev(nombreBonitoRev(j.cliente))}</td>
-    <td><span class="rev-etiqueta ${esTf ? 'rev-tf' : 'rev-marca'}">${esTf ? 'Tabla' : 'Marca'}</span> ${escRev(j.jugada.replace(/^(Marca|Tabla Fija) /, ''))}${j.sinComision ? ' <span class="rev-etiqueta">sin comisión</span>' : ''}</td>
+    <td><span class="rev-etiqueta ${esTf ? 'rev-tf' : 'rev-marca'}">${esTf ? 'Tabla' : 'Marca'}</span> ${jugada}${j.sinComision ? ' <span class="rev-etiqueta">sin comisión</span>' : ''}</td>
     <td class="num">${formatMontoTabla(j.monto)}</td>
     <td class="num rev-saldo ${claseSigno(j.resultadoCliente)}">${montoConSigno(j.resultadoCliente)}</td>
     <td class="rev-banca">${banca}${aviso}</td>
