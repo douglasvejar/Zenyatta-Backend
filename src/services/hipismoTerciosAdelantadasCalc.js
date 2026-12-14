@@ -382,6 +382,11 @@ function montoBaseTerciosAdelantadaExacto(resultadoMostrado, pctComision) {
   return Math.abs(r);
 }
 
+// Las marcas a premio entre caballos aplican el 5% después de decidir el bruto.
+function comisionTerciosAdelantada(esCruce, modalidad, configurada) {
+  return esCruce && modalidad && decimosN(modalidad) !== null ? 5 : configurada;
+}
+
 function resolverLineaTerciosAdelantada(linea, rank, pctComision) {
   const monto = Number(linea.monto) || 0;
   let resultado = null;
@@ -412,8 +417,9 @@ function resolverLineaTerciosAdelantada(linea, rank, pctComision) {
   // comisión del grupo es EXACTAMENTE lo que falta para que jugador + banquero + comisión = 0.
   // Antes se redondeaba cada uno por separado: con un % que cae en medio centavo
   // (10,10 x 5% = 0,505) los 3 subían a la vez y quedaba $0,01 de más en la comisión.
-  const montoJugadorMostrado = redondear2(montoMostradoConPct(fraccionJugador, pctComision));
-  const montoBanqueroMostrado = redondear2(montoMostradoConPct(fraccionBanquero, pctComision));
+  const pct = comisionTerciosAdelantada(linea.cruce, linea.modalidad, pctComision);
+  const montoJugadorMostrado = redondear2(montoMostradoConPct(fraccionJugador, pct));
+  const montoBanqueroMostrado = redondear2(montoMostradoConPct(fraccionBanquero, pct));
   // (Equivale a la diferencia entre la fracción cruda ganadora y lo que de verdad se le
   // mostró/pagó al que ganó, pero calculada sobre los montos YA redondeados.)
   const comisionGrupo = redondear2(-(montoJugadorMostrado + montoBanqueroMostrado));
@@ -498,7 +504,7 @@ function parsearPlanoTerciosAdelantadas(texto) {
 module.exports = {
   tokenEsModalidadValida, // 17-11-2026: lo usa el bot de jugadas del chat (hipismoJugadasChat.js)
   parsearLineaTerciosAdelantada,
-  resolverLineaTerciosAdelantada,
+  resolverLineaTerciosAdelantada, comisionTerciosAdelantada,
   parsearPlanoTerciosAdelantadas,
   extraerPctDeTexto,
   extraerHipodromoDeTexto,

@@ -67,7 +67,7 @@ const {
   // "Cargar Winners" (26-09-2026) reusa el mismo formato de nombre/monto
   // que el resto de Hipismo, sin necesitar nada del motor de cálculo de
   // Tercios (acá no se calcula nada, ver la nota grande junto a POST /winners).
-  formatNombre, formatMontoTabla
+  formatNombre, formatMontoTabla, esMarcaProporcional
 } = require('../services/hipismoCalc');
 // "Cargar Remate" (23-09-2026, a pedido del usuario, con un formato real
 // de ejemplo pegado por él — ver la nota grande en
@@ -112,7 +112,7 @@ const {
 } = require('../services/hipismoMarcasBanqueoAuto');
 const { sanearComisionTerciosAdelantadas } = require('../services/hipismoSanearTerciosAdelantadas');
 const {
-  parsearPlanoTerciosAdelantadas, resolverLineaTerciosAdelantada, extraerPctDeTexto, montoBaseTerciosAdelantadaExacto
+  parsearPlanoTerciosAdelantadas, resolverLineaTerciosAdelantada, comisionTerciosAdelantada, extraerPctDeTexto, montoBaseTerciosAdelantadaExacto
 } = require('../services/hipismoTerciosAdelantadasCalc');
 const {
   validarCargaEspecial, normalizarNombre: normalizarNombreCargaEspecial, obtenerCargasEspecialesRango,
@@ -762,13 +762,15 @@ async function calcularResolucionTerciosAdelantadas(req, { hipodromoNombre, carr
   const rank = parsearPizarraRank(pizarra);
   const retirados = await obtenerRetiradosCarrera(req, { hipodromoNombre, carreraNumero, fecha, ret });
   const resueltas = pendientes.map(j => {
+    const comisionAnterior = Number(j.comision_porcentaje);
+    const comisionPorcentaje = comisionTerciosAdelantada(j.es_cruce, j.modalidad, comisionAnterior);
     // CABALLO RETIRADO => NULA (06-10-2026): misma regla que Marcas/Tablas
     // Fijas -- si algún caballo de la apuesta (grupo o cruce) está en "Ret:",
     // queda 'sin_decidir' (0 jugador, 0 banquero, sin comisión).
     if (apuestaConRetirado(j.es_cruce ? [j.cruce_grupo_a, j.cruce_grupo_b] : [j.grupo_caballos], retirados)) {
       return {
         id: j.id, jugador: j.jugador_nombre, banquero: j.banquero_nombre, estadoNuevo: 'sin_decidir',
-        resultadoJugador: 0, resultadoBanquero: 0, comisionGrupo: 0, comisionPorcentaje: Number(j.comision_porcentaje), retirado: true, vistaChat: vistaChatDe(j, 0, 0, true), movimientos: []
+        resultadoJugador: 0, resultadoBanquero: 0, comisionGrupo: 0, comisionPorcentaje, comisionAnterior, retirado: true, vistaChat: vistaChatDe(j, 0, 0, true), movimientos: []
       };
     }
     const linea = {
@@ -777,17 +779,17 @@ async function calcularResolucionTerciosAdelantadas(req, { hipodromoNombre, carr
       modalidad: j.modalidad,
       monto: Number(j.monto)
     };
-    const r = resolverLineaTerciosAdelantada(linea, rank, Number(j.comision_porcentaje));
+    const r = resolverLineaTerciosAdelantada(linea, rank, comisionPorcentaje);
     if (!r.decidida) {
       return {
         id: j.id, jugador: j.jugador_nombre, banquero: j.banquero_nombre, estadoNuevo: 'sin_decidir',
-        resultadoJugador: 0, resultadoBanquero: 0, comisionGrupo: 0, comisionPorcentaje: Number(j.comision_porcentaje), vistaChat: vistaChatDe(j, 0, 0, true), movimientos: []
+        resultadoJugador: 0, resultadoBanquero: 0, comisionGrupo: 0, comisionPorcentaje, comisionAnterior, vistaChat: vistaChatDe(j, 0, 0, true), movimientos: []
       };
     }
     return {
       id: j.id, jugador: j.jugador_nombre, banquero: j.banquero_nombre, estadoNuevo: 'resuelto',
       resultadoJugador: round2(r.montoJugadorMostrado), resultadoBanquero: round2(r.montoBanqueroMostrado), comisionGrupo: round2(r.comisionGrupo),
-      comisionPorcentaje: Number(j.comision_porcentaje),
+      comisionPorcentaje, comisionAnterior,
       // 18-11-2026: las jugadas que el bot leyó del chat de WhatsApp son jugadas EN VIVO: en el plano resuelto salen en TERCIOS
       // (no en PARADA ADELANTADAS). Solo cambia cómo se muestran: se guardan y suman a los saldos igual que siempre.
       vistaChat: vistaChatDe(j, round2(r.montoJugadorMostrado), round2(r.montoBanqueroMostrado), false),
@@ -837,6 +839,10 @@ function extenderPlanoConJugadasChat(base, jugadasChat) {
 // /planos (guardar de verdad), nunca /planos/calcular (vista previa).
 async function guardarResolucionTerciosAdelantadas(client, req, resueltas, pizarra) {
   for (const r of resueltas) {
+    if (r.comisionAnterior !== undefined && r.comisionAnterior !== r.comisionPorcentaje) {
+      await client.query('UPDATE hipismo_tercios_adelantadas_jugadas SET comision_porcentaje = $1 WHERE id = $2 AND grupo_id = $3',
+        [r.comisionPorcentaje, r.id, req.grupoId]);
+    }
     await client.query(
       `UPDATE hipismo_tercios_adelantadas_jugadas
           SET estado = $1, resultado_jugador = $2, resultado_banquero = $3, comision_grupo = $4, pizarra_usada = $5, resuelto_en = now()
@@ -1875,6 +1881,10 @@ router.put('/planos/:id/tickets/:ticketId', asyncHandler(async (req, res) => {
     [clienteFinal, banqueroFinal, montoFinal, recalculado.resultadoJugador, recalculado.resultadoBanquero, ticket.id, plano.id]
   );
 
+  if (ticket.sin_comision && esMarcaProporcional(ticket.modalidad, ticket.caballo)) {
+    await db.query('UPDATE hipismo_tickets SET sin_comision = false WHERE id = $1', [ticket.id]);
+  }
+
   const rTodosTickets = await db.query('SELECT * FROM hipismo_tickets WHERE plano_id = $1 ORDER BY creado_en', [plano.id]);
   const ticketsPlanos = rTodosTickets.rows.map(t => ({
     clienteNombre: t.cliente_nombre, banqueroNombre: t.banquero_nombre, modalidad: t.modalidad, caballo: t.caballo,
@@ -2673,6 +2683,13 @@ router.put('/tercios-adelantadas/jugadas/:id', asyncHandler(async (req, res) => 
       recalculo.estado, recalculo.resultadoJugador, recalculo.resultadoBanquero, recalculo.comisionGrupo,
       jugada.id, req.grupoId]
   );
+
+  const pct = comisionTerciosAdelantada(jugada.es_cruce, modalidadFinal, Number(jugada.comision_porcentaje));
+  if (pct !== Number(jugada.comision_porcentaje)) {
+    await db.query('UPDATE hipismo_tercios_adelantadas_jugadas SET comision_porcentaje = $1 WHERE id = $2 AND grupo_id = $3',
+      [pct, jugada.id, req.grupoId]);
+    if (r.rows[0]) r.rows[0].comision_porcentaje = pct;
+  }
 
   const fechaTexto = jugada.fecha instanceof Date ? jugada.fecha.toISOString().slice(0, 10) : jugada.fecha;
   await registrarAlerta(req, {
@@ -3678,6 +3695,10 @@ router.put('/pizarras/carrera', asyncHandler(async (req, res) => {
       for (const t of rows) {
         const ticket = { clienteNombre: t.cliente_nombre, banqueroNombre: t.banquero_nombre, modalidad: t.modalidad,
           caballo: t.caballo, monto: Number(t.monto), sinComision: !!t.sin_comision };
+        if (ticket.sinComision && esMarcaProporcional(ticket.modalidad, ticket.caballo)) {
+          ticket.sinComision = false;
+          await client.query('UPDATE hipismo_tickets SET sin_comision = false WHERE id = $1', [t.id]);
+        }
         const resultado = recalcularTicket(ticket, rank, retirados);
         if (!resultado) throw Object.assign(new Error('Hay un ticket con una modalidad que no se pudo recalcular.'), { status: 400 });
         tickets.push({ ...ticket, ...resultado });
@@ -3752,7 +3773,7 @@ router.put('/pizarras/tercios/:id', asyncHandler(async (req, res) => {
 
   const ticketsPlanos = ticketsRecalculados.map(({ raw, resultadoJugador, resultadoBanquero }) => ({
     clienteNombre: raw.cliente_nombre, banqueroNombre: raw.banquero_nombre, modalidad: raw.modalidad, caballo: raw.caballo,
-    monto: Number(raw.monto), resultadoJugador, resultadoBanquero, sinComision: !!raw.sin_comision
+    monto: Number(raw.monto), resultadoJugador, resultadoBanquero, sinComision: !!raw.sin_comision && !esMarcaProporcional(raw.modalidad, raw.caballo)
   }));
   const { totalesFinales, comisionTotal } = recalcularTotalesPlano(ticketsPlanos, plano.cruza_jugadas);
 
@@ -3767,6 +3788,9 @@ router.put('/pizarras/tercios/:id', asyncHandler(async (req, res) => {
 
   await db.transaccion(async (client) => {
     for (const t of ticketsRecalculados) {
+      if (t.raw.sin_comision && esMarcaProporcional(t.raw.modalidad, t.raw.caballo)) {
+        await client.query('UPDATE hipismo_tickets SET sin_comision = false WHERE id = $1', [t.id]);
+      }
       await client.query(
         'UPDATE hipismo_tickets SET resultado_jugador = $1, resultado_banquero = $2 WHERE id = $3',
         [t.resultadoJugador, t.resultadoBanquero, t.id]

@@ -172,6 +172,11 @@ const RANK_NO_COLOCO = 99;
 // formato exacto.
 const CABALLO_CRUZADO_RE = /^\d{1,2}\s*x\s*\d{1,2}$/i;
 
+// Una marca entre caballos a premio siempre cobra comisión al ganador.
+function esMarcaProporcional(modalidad, caballo) {
+  return CABALLO_CRUZADO_RE.test(String(caballo).trim()) && decimosN(modalidad) !== null;
+}
+
 // resolverCruzado(pos, posB, fraccionGanador) -> {j, b} — el corazón de
 // toda Marca cruzada (2 caballos, uno contra el otro): gana quien tenga
 // el rank MENOR (mejor colocado), llevándose `fraccionGanador` del monto
@@ -882,11 +887,8 @@ function calcularPlano({ texto, pizarra, cruzar, valoresSinComision = [], retira
     // filtra). Si esta línea está exenta, su bruto NO entra al pozo
     // "rawPorNombre" (que sirve para el neteo de "cruza jugadas" con 5%
     // al final) — se liquida aparte, ver la sección de totales más abajo.
-    // 29-09-2026: esto también decide bien una Marca "a premio" cruzada
-    // (ej. "4x3 10a8") -- decimosN(modalidadNorm) no le presta atención
-    // al caballo, así que "sin comisión" en el lado que gana sigue
-    // aplicando igual que en un "a premio" de un solo caballo.
-    const sinComision = esModalidadSinComision(modalidadNorm, valoresSinComision);
+    const sinComision = !esMarcaProporcional(modalidadNorm, caballoGuardado) &&
+      esModalidadSinComision(modalidadNorm, valoresSinComision);
     // 13-11-2026: caballo retirado en la jugada -> NULA (push), 0 para todos.
     const nulaRetirado = jugadaConRetirado(caballoGuardado, retirados);
     const jRaw = nulaRetirado ? 0 : resultado.j * monto, bRaw = nulaRetirado ? 0 : resultado.b * monto;
@@ -1017,6 +1019,7 @@ function recalcularTicket({ modalidad, caballo, monto, sinComision }, rank, reti
     resultado = resolverModalidadCompuesta(modalidad, rank(parseInt(caballo, 10)));
   }
   if (!resultado) return null;
+  sinComision = sinComision && !esMarcaProporcional(modalidad, caballo);
   const jRaw = resultado.j * monto, bRaw = resultado.b * monto;
   return { resultadoJugador: montoMostrado(jRaw, sinComision), resultadoBanquero: montoMostrado(bRaw, sinComision) };
 }
@@ -1425,7 +1428,7 @@ module.exports = {
   LINEA_REGEX, LINEA_REGEX_COMPACTA, LINEA_REGEX_MODALIDAD_PRIMERO,
   // 24-09-2026 (segunda ronda — jugadas "a premio" con notación extendida
   // y función de "sin comisión"):
-  decimosN, esModalidadSinComision, parsearValoresSinComision, DECIMOS_RE,
+  decimosN, esMarcaProporcional, esModalidadSinComision, parsearValoresSinComision, DECIMOS_RE,
   // 04-10-2026 (Jugadas entre Tercios Adelantadas — nuevo motor en
   // hipismoTerciosAdelantadasCalc.js, reusa esta misma función para el
   // cruce "pelo a pelo"/décimos en vez de reimplementarla aparte):

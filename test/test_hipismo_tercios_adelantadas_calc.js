@@ -206,7 +206,9 @@ assertEq('parseCaballosToken("10-15") -> separador explicito, NO se parte en dig
   // Pizarra donde el 3 (jugador Sammy) llega de PRIMERO -> Sammy gana.
   const rank = parsearPizarra('3-6-1-2');
   const r = resolverLineaTerciosAdelantada(linea, rank, 3);
-  assertEq('Sammy gana: cobra 100*0.8*0.97 = 77.6', r.montoJugadorMostrado, 77.6);
+  assertEq('Sammy gana: cobra 100*0.8*0.95 = 76', r.montoJugadorMostrado, 76);
+  const gg = resolverLineaTerciosAdelantada({ ...linea, monto: 150 }, rank, 0);
+  assertEq('Marca de 150 a 10a8 con comisión guardada en cero', [gg.montoJugadorMostrado, gg.montoBanqueroMostrado, gg.comisionGrupo], [114, -120, 6]);
   assertEq('Sammy gana: Ricky (banquero) pierde COMPLETO los 80 (sin reducir)', r.montoBanqueroMostrado, -80);
   assertEq('Sammy gana: decidida', r.decidida, true);
 }
@@ -216,7 +218,7 @@ assertEq('parseCaballosToken("10-15") -> separador explicito, NO se parte en dig
   const rank = parsearPizarra('6-3-1-2');
   const r = resolverLineaTerciosAdelantada(linea, rank, 3);
   assertEq('Sammy pierde: pierde el monto COMPLETO, 100', r.montoJugadorMostrado, -100);
-  assertEq('Sammy pierde: Ricky cobra 100*0.97 = 97', r.montoBanqueroMostrado, 97);
+  assertEq('Sammy pierde: Ricky cobra 100*0.95 = 95', r.montoBanqueroMostrado, 95);
 }
 
 // ================= Resolución: ejemplo Raul/Hanry (47 x 78, pizarra "8-1-3-7-4") =================

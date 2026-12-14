@@ -70,12 +70,16 @@ t = r.tickets[0];
 check(!!t && t.resultadoJugador === 0 && t.resultadoBanquero === 0,
   `4) Ni el 4 ni el 3 figuran en la pizarra -- no se decide (0 y 0), misma regla que "pp" -- dio jugador=${t ? t.resultadoJugador : 'nada'}, banquero=${t ? t.resultadoBanquero : 'nada'}`);
 
-// --- 5) "sin comisión" (toggle por N de esa carrera) sigue aplicando al lado que gana ---
-r = calcularPlano({ texto: LINEA, pizarra: '4.2.6.8', cruzar: false, valoresSinComision: [8] });
+// La exención de décimos sigue disponible para jugadas de un solo caballo.
+const ejemplo = '10A8 1x7 150 Gg Camille';
+r = calcularPlano({ texto: ejemplo, pizarra: '1.8.12.14.7', cruzar: false, valoresSinComision: [8] });
 t = r.tickets[0];
-check(!!t && t.sinComision === true && t.resultadoJugador === 80,
-  `5) Con el operador marcando "8" como sin comisión para esta carrera, Juan gana los 80,00 NETOS (sin el 5%%) -- dio sinComision=${t ? t.sinComision : 'nada'}, jugador=${t ? t.resultadoJugador : 'nada'}`);
-check(esModalidadSinComision('10a8', [8]) === true, '5b) esModalidadSinComision("10a8", [8]) sigue funcionando igual que con un caballo solo (no depende del formato del caballo)');
+check(t && !t.sinComision && t.resultadoJugador === 114 && t.resultadoBanquero === -120 && r.comisionTotal === 6,
+  '5) La marca 1x7 a 10A8 con 150 decide 120 y paga 114 netos aunque 8 esté exento para jugadas individuales');
+check(esModalidadSinComision('10a8', [8]) === true, '5b) La exención de décimos sigue disponible para jugadas individuales');
+const historico = recalcularTicket({ modalidad: '10a8', caballo: '1x7', monto: 150, sinComision: true }, parsearPizarra('7.8.1'));
+check(historico.resultadoJugador === -150 && historico.resultadoBanquero === 142.5,
+  '5c) Al recalcular una marca ya guardada, el 5% también se aplica cuando gana la banca');
 
 // --- 6) Una modalidad NO confirmada para cruzar, con un caballo "AxB", cae en sinReconocer ---
 const rNoSoportado = calcularPlano({ texto: '1p 4x3 100 Juan Jaime', pizarra: '4.2.6.8', cruzar: false });
