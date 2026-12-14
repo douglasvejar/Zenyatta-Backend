@@ -4347,6 +4347,138 @@ router.get('/planos/:id/copia', asyncHandler(async (req, res) => {
 // carrera (el plano no lo traía) se devuelven aparte (terciosSinCarrera)
 // para ese mismo día/hipódromo, así "nada queda afuera".
 // =================================================================
+router.get('/revisar-jugadas/auditoria-semanal', asyncHandler(async (req, res) => {
+  const offset = req.query.semana === 'anterior' ? -1 : 0;
+  const rango = await rangoSemanaGrupo(req.grupoId, hoyVenezuela(), offset);
+  const params = [req.grupoId, rango.desde, rango.hasta];
+  const resultado = await db.transaccion(async client => {
+    await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    const resumen = {};
+    const diferencias = [];
+    function revisar(tipo, fila, esperado, actual) {
+      const conteo = resumen[tipo] ||= { revisadas: 0, diferencias: 0, sinCalculo: 0 };
+      if (!esperado) { conteo.sinCalculo++; return; }
+      conteo.revisadas++;
+      if (esperado.every((m, i) => actual[i] != null && round2(Number(actual[i])) === round2(m))) return;
+      conteo.diferencias++;
+      diferencias.push({
+        tipo, fecha: fechaComoISO(fila.fecha), hipodromo: fila.hipodromo_nombre, carrera: fila.carrera_numero,
+        modalidad: fila.modalidad || fila.tipo || null, caballo: fila.caballo ?? fila.numero_ejemplar ?? null,
+        monto: Number(fila.monto), exenta: fila.sin_comision === true,
+        porcentajeGuardado: fila.comision_porcentaje ?? null, guardado: actual, esperado: esperado.map(round2)
+      });
+    }
+    const { rows: tickets } = await client.query(
+      `SELECT t.*, p.fecha, p.hipodromo_nombre, p.carrera_numero, p.pizarra, p.ret
+       FROM hipismo_tickets t JOIN hipismo_planos p ON p.id = t.plano_id
+       WHERE p.grupo_id = $1 AND p.fecha BETWEEN $2 AND $3`, params
+    );
+    for (const t of tickets) {
+      const r = t.pizarra && recalcularTicket({
+        modalidad: t.modalidad, caballo: t.caballo, monto: Number(t.monto), sinComision: t.sin_comision
+      }, parsearPizarra(t.pizarra), parsearRetirados(t.ret));
+      revisar('Tercios', t, r ? [r.resultadoJugador, r.resultadoBanquero] : null, [t.resultado_jugador, t.resultado_banquero]);
+    }
+    const { rows: tercios } = await client.query(
+      `SELECT j.*, p.fecha, p.hipodromo_nombre, COALESCE(x.ret, plano.ret, '') AS ret
+       FROM hipismo_tercios_adelantadas_jugadas j JOIN hipismo_tercios_adelantadas_planos p ON p.id = j.plano_id
+       LEFT JOIN hipismo_pizarra_retiros x ON (x.grupo_id,x.fecha,x.hipodromo_nombre,x.carrera_numero) =
+         (p.grupo_id,p.fecha,p.hipodromo_nombre,j.carrera_numero)
+       LEFT JOIN LATERAL (
+         SELECT ret FROM hipismo_planos hp WHERE (hp.grupo_id,hp.fecha,hp.hipodromo_nombre,hp.carrera_numero) =
+           (p.grupo_id,p.fecha,p.hipodromo_nombre,j.carrera_numero) AND NULLIF(ret,'') IS NOT NULL
+         ORDER BY creado_en DESC LIMIT 1
+       ) plano ON true
+       WHERE p.grupo_id = $1 AND p.fecha BETWEEN $2 AND $3`, params
+    );
+    for (const t of tercios) {
+      let esperado = null;
+      if (t.pizarra_usada && t.estado !== 'pendiente') {
+        const caballo = t.es_cruce ? [t.cruce_grupo_a, t.cruce_grupo_b] : t.grupo_caballos;
+        t.caballo = t.es_cruce ? caballo.map(g => Array.isArray(g) ? g.join('.') : g).join('x') : String(caballo ?? '');
+        if (apuestaConRetirado(caballo, parsearRetirados(t.ret))) esperado = [0, 0, 0];
+        else {
+          const r = resolverLineaTerciosAdelantada({
+            cruce: t.es_cruce ? { gruposA: t.cruce_grupo_a, gruposB: t.cruce_grupo_b } : null,
+            grupo: t.es_cruce ? null : t.grupo_caballos, modalidad: t.modalidad, monto: Number(t.monto)
+          }, parsearPizarraRank(t.pizarra_usada), Number(t.comision_porcentaje));
+          esperado = [r.montoJugadorMostrado, r.montoBanqueroMostrado, r.comisionGrupo];
+        }
+      }
+      revisar('Tercios adelantados y chat', t, esperado, [t.resultado_jugador, t.resultado_banquero, t.comision_grupo]);
+    }
+    const { rows: adelantadas } = await client.query(
+      `SELECT j.*, p.fecha, p.hipodromo_nombre, h.pais, COALESCE(x.ret, plano.ret, '') AS ret
+       FROM hipismo_adelantadas_jugadas j JOIN hipismo_adelantadas_planos p ON p.id = j.plano_id
+       LEFT JOIN hipismo_hipodromos h ON h.id = p.hipodromo_id
+       LEFT JOIN hipismo_pizarra_retiros x ON (x.grupo_id,x.fecha,x.hipodromo_nombre,x.carrera_numero) =
+         (p.grupo_id,p.fecha,p.hipodromo_nombre,j.carrera_numero)
+       LEFT JOIN LATERAL (
+         SELECT ret FROM hipismo_planos hp WHERE (hp.grupo_id,hp.fecha,hp.hipodromo_nombre,hp.carrera_numero) =
+           (p.grupo_id,p.fecha,p.hipodromo_nombre,j.carrera_numero) AND NULLIF(ret,'') IS NOT NULL
+         ORDER BY creado_en DESC LIMIT 1
+       ) plano ON true
+       WHERE p.grupo_id = $1 AND p.fecha BETWEEN $2 AND $3`, params
+    );
+    for (const t of adelantadas) {
+      let esperado = null;
+      if (t.pizarra_usada && t.estado !== 'pendiente' && !t.montos_manuales) {
+        const rank = parsearPizarraRank(t.pizarra_usada);
+        if (adelantadaConRetirado(t, parsearRetirados(t.ret))) esperado = [0];
+        else if (t.tipo === 'tf') {
+          const r = resolverTablaFija({ numeroEjemplar: t.numero_ejemplar, monto: Number(t.monto),
+            gananciaPotencial: Number(t.ganancia_potencial) }, rank, pctJugada(t));
+          esperado = [r.resultadoCliente];
+        } else {
+          esperado = [esMarcaDecidible(t.pizarra_usada, t.pais !== 'US', t.numero1, t.numero2)
+            ? resolverClienteMarca({ numero1: t.numero1, numero2: t.numero2, monto: Number(t.monto) }, rank).resultadoCliente : 0];
+          t.caballo = `${t.numero1}x${t.numero2}`;
+        }
+      }
+      revisar(t.tipo === 'tf' ? 'Tablas fijas' : 'Marcas adelantadas', t, esperado, [t.resultado_cliente]);
+    }
+    const { rows: remates } = await client.query(
+      `SELECT r.*, COALESCE(x.ret, '') AS ret
+       FROM hipismo_remates r LEFT JOIN hipismo_pizarra_retiros x
+         ON (x.grupo_id,x.fecha,x.hipodromo_nombre,x.carrera_numero) = (r.grupo_id,r.fecha,r.hipodromo_nombre,r.carrera_numero)
+       WHERE r.grupo_id = $1 AND r.fecha BETWEEN $2 AND $3`, params
+    );
+    if (remates.length) {
+      const { rows: apuestas } = await client.query(
+        'SELECT * FROM hipismo_remate_apuestas WHERE remate_id = ANY($1::uuid[])', [remates.map(r => r.id)]
+      );
+      const porRemate = new Map();
+      for (const a of apuestas) {
+        if (!porRemate.has(a.remate_id)) porRemate.set(a.remate_id, []);
+        porRemate.get(a.remate_id).push(a);
+      }
+      for (const r of remates) {
+        const filas = porRemate.get(r.id) || [];
+        const retirados = parsearRetirados(r.ret);
+        const ganador = primerNumeroPizarra(r.pizarra || '');
+        const pool = r.modo !== 'manual' && ganador !== null && calcularRemate({
+          apuestas: filas.filter(a => !retirados.has(a.numero_ejemplar))
+            .map(a => ({ numeroEjemplar: a.numero_ejemplar, cliente: a.cliente_nombre, monto: Number(a.monto) })),
+          garantia: r.garantia, pagoFijo: r.pago_fijo, comisionPorcentaje: Number(r.comision_porcentaje), numeroGanador: ganador
+        });
+        for (const a of filas) {
+          const neto = retirados.has(a.numero_ejemplar) ? 0 :
+            (a.numero_ejemplar === ganador ? pool?.pagoGanador || 0 : 0) - Number(a.monto);
+          revisar('Remates', { ...a, fecha: r.fecha, hipodromo_nombre: r.hipodromo_nombre, carrera_numero: r.carrera_numero },
+            pool ? [neto] : null, [a.resultado]);
+        }
+      }
+    }
+    const { rows: [winners] } = await client.query(
+      'SELECT COUNT(*)::int AS cantidad FROM hipismo_winners WHERE grupo_id = $1 AND fecha BETWEEN $2 AND $3', params
+    );
+    resumen.Winners = { revisadas: 0, diferencias: 0, sinCalculo: winners.cantidad };
+    diferencias.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.hipodromo.localeCompare(b.hipodromo) || a.carrera - b.carrera);
+    return { resumen, diferencias };
+  });
+  res.json({ rango, ...resultado });
+}));
+
 router.get('/revisar-jugadas', asyncHandler(async (req, res) => {
   const { fecha, hipodromoId, hipodromo, carrera } = req.query;
   if (!fecha) return res.status(400).json({ error: 'Falta el día.' });

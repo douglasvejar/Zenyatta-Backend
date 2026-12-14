@@ -5182,6 +5182,11 @@ Pizarra: [se llena al calcular]
             <button type="button" class="btn btn-secundario" onclick="cargarRevisarJugadas()">🔄 Actualizar</button>
           </div>
         </div>
+        <div class="btn-fila">
+          <button type="button" class="btn btn-secundario" onclick="auditarSemanaJugadas('actual', this)">Auditar semana actual</button>
+          <button type="button" class="btn btn-secundario" onclick="auditarSemanaJugadas('anterior', this)">Auditar semana anterior</button>
+        </div>
+        <div id="auditoriaSemanaJugadas" role="status"></div>
         <div id="listaRevisarJugadas" style="margin-top:14px;"><div class="resultado-vacio">Elige día, hipódromo y carrera.</div></div>
       </div>
     </section>
@@ -19694,6 +19699,28 @@ function pintarRevisarJugadas(data) {
     secciones.splice(3, 0, revSeccion('🤝 Tercios Adelantadas SIN número de carrera (mismo día e hipódromo)', data.terciosSinCarrera.length, revHtmlTercios(data.terciosSinCarrera), 'Estas jugadas se pegaron sin indicar a qué carrera pertenecen, así que no aparecen en ninguna carrera puntual — se muestran aquí para que no se escape nada.'));
   }
   cont.innerHTML = resumen + secciones.join('');
+}
+
+async function auditarSemanaJugadas(semana, boton) {
+  const salida = document.getElementById('auditoriaSemanaJugadas');
+  boton.disabled = true;
+  salida.textContent = 'Recalculando la semana para comparar los resultados…';
+  try {
+    const { rango, resumen, diferencias } = await apiHipismo('/api/hipismo/revisar-jugadas/auditoria-semanal?semana=' + semana);
+    const conteos = Object.entries(resumen).map(([tipo, c]) =>
+      `<li>${escRev(tipo)} · ${c.revisadas} comparadas · ${c.diferencias} con diferencias · ${c.sinCalculo} sin cálculo automático</li>`).join('');
+    const importes = lista => lista.map(x => x == null ? 'pendiente' : montoConSigno(Number(x))).join(' / ');
+    const resultados = diferencias.map(d => {
+      const detalle = [d.modalidad, d.caballo, 'monto $' + formatMontoTabla(d.monto),
+        d.exenta ? 'exenta en registro' : '', d.porcentajeGuardado == null ? '' : '% guardado ' + d.porcentajeGuardado].filter(Boolean).join(' · ');
+      return `<li>${escRev(d.fecha)} · ${escRev(d.hipodromo)} · carrera ${d.carrera} · ${escRev(d.tipo)} · ${escRev(detalle)} · guardado ${importes(d.guardado)} · esperado ${importes(d.esperado)}</li>`;
+    }).join('');
+    salida.innerHTML = `<p><strong>${escRev(rango.desde)} al ${escRev(rango.hasta)}</strong> · ${diferencias.length} con diferencias</p><ul>${conteos}</ul>${resultados ? '<ul>' + resultados + '</ul>' : ''}`;
+  } catch (e) {
+    salida.textContent = e.message;
+  } finally {
+    boton.disabled = false;
+  }
 }
 
 async function cargarRevisarJugadas() {
