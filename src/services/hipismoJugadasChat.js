@@ -85,6 +85,11 @@ function interpretarOfertaBase(texto) {
   // "Consigo 3n del 1 200": el que publica quiere BANQUEAR (da la jugada); "Juego ...": el que publica quiere JUGAR.
   const banquea = /^consig/i.test(t);
   t = t.replace(VERBO_OFERTA_RE, '');
+  // Los puestos en palabras o con espacios usan la misma modalidad Np.
+  t = t.replace(/(^|[\s/+&-])(\d{1,2})\s*(?:puestos?|ptos?\.?|pts\.?|p)(?=$|[\s./+&-])/gi, '$1$2p')
+    .replace(/^a\s+(?=\d{1,2}p\b)/i, '');
+  // Un caballo identificado por su número sigue siendo un solo ejemplar.
+  t = t.replace(/(^|\s)(?:(?:del|de|el|al)\s+)?(?:caballo|ejemplar)\s+(?:(?:numero|n[°º.]|#)\s*)?(?=\d{1,2}\b)/gi, '$1del ');
   // La cuota inicial «a 5» o «10 a 7» es 10a5 o 10a7.
   t = t.replace(/^(?:10\s+a\s*|10a\s+|a\s+)(\d+(?:[.,]\d+)?)(?=\s)/i, '10a$1');
 
