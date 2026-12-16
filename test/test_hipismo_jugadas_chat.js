@@ -451,6 +451,11 @@ check(m.interpretarOferta('Juego 2000 hola').ok === false && m.interpretarOferta
 eq(m.interpretarOferta('Consigo 10a7 el 3. 300'), m.interpretarOferta('Consigo 10a7 el 3 con 300'), 'el punto suelto después del caballo no cambia la jugada');
 eq(m.interpretarOferta('Consigo 10a7 el 3. 1.300,50').monto, 1300.5, 'el punto suelto no altera los separadores del monto');
 eq(m.interpretarOferta('Juego 2p y 2y3 del 12 cm 600'), m.interpretarOferta('Juego 2p y 2y3 del 12 con 600'), 'cm introduce el monto sin cambiar el combo');
+const niniEsperado = { ok: true, lado: 'recibo', monto: 500, apuesta: { cruce: null, grupo: [2], modalidad: '5n' }, cuota: null };
+for (const frase of ['Consigo 5 nini del 2 con 500', 'Consigo 5NN del 2 cm 500', 'Consigo 5N el 2. 500',
+  'Consigo 500 al 5 nini del 2', 'Consigo 5nini del 2 500', 'Consigo 5 NN del 2 500']) {
+  eq(m.interpretarOferta(frase), niniEsperado, 'Lectura rápida: ' + frase);
+}
 eq(m.interpretarOferta('Juego 3y3nn del 5 1500'), m.interpretarOferta('Juego 3y3 del 5 con 1500'), '3y3nn equivale a 3y3');
 eq(m.interpretarOferta('Juego 3NN del 5 con 1500'), m.interpretarOferta('Juego 3n del 5 con 1500'), 'NN también se reconoce en nini individual');
 eq(m.interpretarOferta('Juego 2 y 3nn del 5 1500'), m.interpretarOferta('Juego 2 y 3n del 5 1500'), 'NN se reconoce en la modalidad abreviada con espacios');
