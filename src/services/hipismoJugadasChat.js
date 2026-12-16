@@ -112,6 +112,8 @@ function interpretarOfertaBase(texto) {
   if (monto === null || !(monto > 0)) return { ok: false, motivo: 'falta el monto' };
   if (banquea) lado = 'recibo';
 
+  // Ya se extrajo el monto. «10a7 el 3. 300» deja un punto suelto tras el caballo.
+  t = t.replace(/(\d)\s*\.\s*$/, '$1');
   // Corrige el separador antes del caballo después de extraer el monto.
   t = t.replace(/\b(del|de|el)\s*\.\s*(?=\d)/gi, '$1 ');
   t = t.replace(/(^|\s)([^\s.]+)\s*\.\s*(?=(?:del|de|el)\s+\d)/gi, (frase, espacio, modalidad) =>
@@ -192,7 +194,9 @@ function apuestaDesdeElJugador(oferta) {
 // interpretarRespuesta(texto) -> { tipo:'monto', monto } | { tipo:'todo' } | { tipo:'sf' } | null
 // ---------------------------------------------------------------
 function interpretarRespuesta(texto) {
-  const t = limpiar(texto).toLowerCase();
+  const t = limpiar(texto).toLowerCase()
+    .replace(/^jugueb(?=\s|$)/, 'jugue')
+    .replace(/^(?:jguo|jgo)(?=\s|$)/, 'jugo');
   if (!t) return null;
   if (/^(?:j|jugo|jugado|jugamos|juego|todo|jugo todo|j todo)$/.test(t)) return { tipo: 'todo' };
   // "Sf" / "Se fue" / "Sefue": el jugador retira TODAS sus jugadas abiertas (ya no las va a jugar)
