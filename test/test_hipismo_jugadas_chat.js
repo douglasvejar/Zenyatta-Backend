@@ -448,6 +448,12 @@ const ultima = () => enviadas[enviadas.length - 1];
 eq(m.interpretarOferta('Juego 3p del 1 2000').monto, 2000, 'el monto al final sigue funcionando');
 check(m.interpretarOferta('Juego 2.000 3p del 1').monto === 2000 && m.interpretarOferta('Juego 2000 4x1 doy a8').apuesta.modalidad === '10a8' && m.interpretarOferta('Consigo 500 3n del 1').lado === 'recibo', 'monto con punto de miles, con cruce y cuota, y con "Consigo" también se entienden');
 check(m.interpretarOferta('Juego 2000 hola').ok === false && m.interpretarOferta('Juego 2000').ok === false, 'sin una apuesta reconocible sigue siendo "mal escrita"');
+eq(m.interpretarOferta('Consigo 10a7 el 3. 300'), m.interpretarOferta('Consigo 10a7 el 3 con 300'), 'el punto suelto después del caballo no cambia la jugada');
+eq(m.interpretarOferta('Consigo 10a7 el 3. 1.300,50').monto, 1300.5, 'el punto suelto no altera los separadores del monto');
+eq(m.interpretarRespuesta('Jguo'), m.interpretarRespuesta('Jugó'), 'Jguo equivale a Jugó');
+eq(m.interpretarRespuesta('JGO 100'), m.interpretarRespuesta('Jugó 100'), 'JGO conserva un monto explícito');
+eq(m.interpretarRespuesta('Jugueb'), { tipo: 'todo', rol: 'juega' }, 'Jugueb equivale a Jugué');
+eq(m.interpretarRespuesta('Jugueb 100'), { tipo: 'monto', monto: 100, rol: 'juega' }, 'Jugueb conserva un monto explícito');
 eq(m.interpretarRespuesta('ponte 200'), { tipo: 'monto', monto: 200 }, '"ponte 200" = monto neutro');
   const ofPon = msg('j_cachaco', 'juego 2p del 8 300');
   await motor.procesarMensaje(ofPon);
@@ -459,6 +465,16 @@ eq(m.interpretarRespuesta('ponte 200'), { tipo: 'monto', monto: 200 }, '"ponte 2
   const gPon2 = guardadas.length;
   await motor.procesarMensaje(msg('j_marvel', 'ponte 100', { citadoId: ofPon2.id }));
   check(guardadas.length === gPon2 + 1 && guardadas[gPon2].jugadorNombre === 'MARVEL' && guardadas[gPon2].banqueroNombre === 'CACHACO' && guardadas[gPon2].monto === 100 && ultima().t === '✅ Aquí jugaron', '"consigo 2p del 8 400" y responden "ponte 100": van jugando (juega el que responde)');
+
+  await motor.procesarMensaje(msg('j_marvel', 'ponte', { citadoId: ofPon.id }));
+  check(guardadas.length === gPon2 + 2 && guardadas.at(-1).monto === 100 &&
+    guardadas.at(-1).jugadorNombre === 'CACHACO', 'ponte sin monto toma solo los 100 restantes de una oferta de 300');
+  const ofPunto = msg('j_cachaco', 'Consigo 10a7 el 3. 300');
+  await motor.procesarMensaje(ofPunto);
+  await motor.procesarMensaje(msg('j_marvel', 'Jugueb', { citadoId: ofPunto.id }));
+  check(guardadas.length === gPon2 + 3 && guardadas.at(-1).monto === 300 &&
+    guardadas.at(-1).jugadorNombre === 'MARVEL' && guardadas.at(-1).banqueroNombre === 'CACHACO' &&
+    guardadas.at(-1).apuesta.grupo[0] === 3, 'Consigo con punto y Jugueb quedan registrados con los lados correctos');
 
   // Parada mal escrita
   const ofM = msg('j_cachaco', 'jhuego 2p del 8 300');
