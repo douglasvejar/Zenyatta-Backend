@@ -346,95 +346,25 @@
       <div class="modal-header">
         <button type="button" class="cerrar-modal" id="cerrarContacto" aria-label="Cerrar">✕</button>
         <h2>¡Solicita ya!</h2>
-        <p class="sub">Cuéntanos qué necesitas y te contactamos para coordinar la activación de tu grupo.</p>
+        <p class="sub">Escríbenos por WhatsApp para coordinar tu demo.</p>
       </div>
-      <form id="formContacto">
-        <div class="campo">
-          <label for="ctNombre">Nombre y apellido *</label>
-          <input type="text" id="ctNombre" maxlength="200" required autocomplete="name">
-        </div>
-        <div class="fila-2">
-          <div class="campo">
-            <label for="ctTelefono">Número de contacto *</label>
-            <input type="tel" id="ctTelefono" maxlength="100" required autocomplete="tel" placeholder="+58 412 1234567">
-          </div>
-          <div class="campo">
-            <label for="ctCorreo">Correo *</label>
-            <input type="email" id="ctCorreo" maxlength="150" required autocomplete="email" placeholder="tu@correo.com">
-          </div>
-        </div>
-        <div class="campo">
-          <label for="ctMensaje">¿Qué necesitas? *</label>
-          <textarea id="ctMensaje" maxlength="2000" required placeholder="Ej: quiero automatizar mi grupo de deportes, somos unos 40 clientes..."></textarea>
-        </div>
-        <button type="submit" class="btn-enviar" id="btnEnviarContacto">Enviar solicitud</button>
-        <div class="msg-form" id="msgFormContacto"></div>
-      </form>
+      <a class="btn-enviar" id="canalWhatsAppDemo" style="display:block;text-align:center;text-decoration:none" href="https://wa.me/12063127145?text=Hola%2C%20quiero%20solicitar%20una%20demo%20de%20Ludox." target="_blank" rel="noopener noreferrer">Solicitar demo por WhatsApp ↗</a>
     </div>
   </div>
 
 <script>
 document.getElementById('anioActual').textContent = new Date().getFullYear();
 
-const EMAIL_CONTACTO = 'contacto@ludoxapp.com';
-const TELEFONO_CONTACTO = ''; // ej: '+58 412 1234567' — vacío = se oculta el canal
-
 const overlay = document.getElementById('overlayContacto');
 function abrirContacto() {
+  document.getElementById('canalWhatsAppDemo').href = 'https://wa.me/12063127145?text=Hola%2C%20quiero%20solicitar%20una%20demo%20de%20Ludox.';
   overlay.classList.add('abierto');
-  document.getElementById('msgFormContacto').textContent = '';
-  document.getElementById('msgFormContacto').className = 'msg-form';
 }
 function cerrarContacto() { overlay.classList.remove('abierto'); }
 document.getElementById('navbarBtnDemo').addEventListener('click', () => { cerrarMenuMovil(); abrirContacto(); });
 document.getElementById('btnSolicitaYa').addEventListener('click', abrirContacto);
 document.getElementById('cerrarContacto').addEventListener('click', cerrarContacto);
 overlay.addEventListener('click', (e) => { if (e.target === overlay) cerrarContacto(); });
-
-// El formulario de esta página pide teléfono Y correo por separado (a
-// diferencia del modal de "Solicitar Demo" de las otras páginas de
-// marketing, que solo pide un dato de contacto cualquiera) — el backend
-// (POST /api/contacto) sigue esperando un solo campo "contacto" de texto
-// libre, así que acá se combinan los 2 en una sola línea antes de mandar,
-// sin agregar ninguna columna/tabla nueva.
-document.getElementById('formContacto').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const btn = document.getElementById('btnEnviarContacto');
-  const msgEl = document.getElementById('msgFormContacto');
-  const nombre = document.getElementById('ctNombre').value.trim();
-  const telefono = document.getElementById('ctTelefono').value.trim();
-  const correo = document.getElementById('ctCorreo').value.trim();
-  const textoMensaje = document.getElementById('ctMensaje').value.trim();
-
-  if (!nombre || !telefono || !correo || !textoMensaje) {
-    msgEl.textContent = 'Completa todos los campos.';
-    msgEl.className = 'msg-form error';
-    return;
-  }
-  const contacto = 'Tel: ' + telefono + ' · Correo: ' + correo;
-  const mensaje = '💰 SOLICITUD YA! (página Precios)\n' + textoMensaje;
-
-  btn.disabled = true;
-  msgEl.textContent = '';
-  msgEl.className = 'msg-form';
-  try {
-    const res = await fetch('/api/contacto', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre, contacto, mensaje })
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error((data && data.error) || 'No se pudo enviar la solicitud.');
-    msgEl.textContent = '¡Gracias! Te vamos a contactar muy pronto.';
-    msgEl.className = 'msg-form ok';
-    document.getElementById('formContacto').reset();
-  } catch (err) {
-    msgEl.textContent = err.message || 'No se pudo enviar la solicitud. Intenta de nuevo.';
-    msgEl.className = 'msg-form error';
-  } finally {
-    btn.disabled = false;
-  }
-});
 
 const dropdownProducto = document.getElementById('navbarDropdownProducto');
 document.getElementById('navbarBtnProducto').addEventListener('click', (e) => {
@@ -477,8 +407,7 @@ window.addEventListener('hashchange', mostrarPlanVinculado);
 mostrarPlanVinculado();
 document.getElementById('btnConsultarIA').addEventListener('click', () => {
   abrirContacto();
-  const mensaje = document.getElementById('ctMensaje');
-  if (!mensaje.value.trim()) mensaje.value = 'Quiero consultar el precio de Hipismo con IA y LudoXbot2.0.';
+  document.getElementById('canalWhatsAppDemo').href = 'https://wa.me/12063127145?text=Hola%2C%20quiero%20consultar%20el%20precio%20de%20Hipismo%20con%20IA%20y%20LudoXbot2.0.';
 });
 </script>
 </body>

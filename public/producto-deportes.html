@@ -171,99 +171,24 @@
       <div class="modal-header">
         <button type="button" class="cerrar-modal" id="cerrarContacto" aria-label="Cerrar">✕</button>
         <h2>Solicita tu demo</h2>
-        <p class="sub">Te mostramos cómo funciona LUDOX en vivo — escribinos por cualquiera de estos medios o dejanos tus datos y te contactamos.</p>
+        <p class="sub">Escríbenos por WhatsApp para coordinar tu demo.</p>
       </div>
-      <a class="canal-contacto" id="canalEmail" href="mailto:">
-        <span class="icono">✉</span> Email
-        <span class="valor" id="valorEmail">—</span>
-      </a>
-      <a class="canal-contacto" id="canalTelefono" href="#" style="display:none;">
-        <span class="icono">☎</span> Teléfono
-        <span class="valor" id="valorTelefono">—</span>
-      </a>
-      <div class="separador-o">o mandanos un mensaje</div>
-      <form id="formContacto">
-        <div class="campo">
-          <label for="ctNombre">Tu nombre (opcional)</label>
-          <input type="text" id="ctNombre" maxlength="200" autocomplete="name">
-        </div>
-        <div class="campo">
-          <label for="ctContacto">Email o teléfono para responderte</label>
-          <input type="text" id="ctContacto" maxlength="200" required autocomplete="email">
-        </div>
-        <div class="campo">
-          <label for="ctMensaje">Mensaje</label>
-          <textarea id="ctMensaje" maxlength="2000" required placeholder="Contanos qué necesitas..."></textarea>
-        </div>
-        <button type="submit" class="btn-enviar" id="btnEnviarContacto">Enviar mensaje</button>
-        <div class="msg-form" id="msgFormContacto"></div>
-      </form>
+      <a class="canal-contacto" id="canalWhatsAppDemo" href="https://wa.me/12063127145?text=Hola%2C%20quiero%20solicitar%20una%20demo%20de%20Ludox%20Deportes." target="_blank" rel="noopener noreferrer">Solicitar demo por WhatsApp ↗</a>
     </div>
   </div>
 
 <script>
 document.getElementById('anioActual').textContent = new Date().getFullYear();
 
-const EMAIL_CONTACTO = 'contacto@ludoxapp.com';
-const TELEFONO_CONTACTO = ''; // ej: '+58 412 1234567' — vacío = se oculta el canal
-document.getElementById('valorEmail').textContent = EMAIL_CONTACTO;
-document.getElementById('canalEmail').href = 'mailto:' + EMAIL_CONTACTO;
-if (TELEFONO_CONTACTO) {
-  document.getElementById('valorTelefono').textContent = TELEFONO_CONTACTO;
-  document.getElementById('canalTelefono').href = 'https://wa.me/' + TELEFONO_CONTACTO.replace(/[^0-9]/g, '');
-  document.getElementById('canalTelefono').style.display = 'flex';
-}
-
 const overlay = document.getElementById('overlayContacto');
 function abrirContacto() {
   overlay.classList.add('abierto');
-  document.getElementById('msgFormContacto').textContent = '';
-  document.getElementById('msgFormContacto').className = 'msg-form';
 }
 function cerrarContacto() { overlay.classList.remove('abierto'); }
 document.getElementById('navbarBtnDemo').addEventListener('click', () => { cerrarMenuMovil(); abrirContacto(); });
 document.getElementById('navbarBtnDemo2').addEventListener('click', abrirContacto);
 document.getElementById('cerrarContacto').addEventListener('click', cerrarContacto);
 overlay.addEventListener('click', (e) => { if (e.target === overlay) cerrarContacto(); });
-
-document.getElementById('formContacto').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const btn = document.getElementById('btnEnviarContacto');
-  const msgEl = document.getElementById('msgFormContacto');
-  const nombre = document.getElementById('ctNombre').value.trim();
-  const contacto = document.getElementById('ctContacto').value.trim();
-  // (18-09-2026) Mismo mecanismo que "Contacto": esta página SOLO abre el
-  // modal en su variante "Demo", así que el mensaje siempre va etiquetado.
-  const textoMensaje = document.getElementById('ctMensaje').value.trim();
-
-  if (!contacto || !textoMensaje) {
-    msgEl.textContent = 'Completa al menos el contacto y el mensaje.';
-    msgEl.className = 'msg-form error';
-    return;
-  }
-  const mensaje = '🎬 SOLICITUD DE DEMO (página Automatización de venta de deportes)\n' + textoMensaje;
-
-  btn.disabled = true;
-  msgEl.textContent = '';
-  msgEl.className = 'msg-form';
-  try {
-    const res = await fetch('/api/contacto', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nombre, contacto, mensaje })
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error((data && data.error) || 'No se pudo enviar el mensaje.');
-    msgEl.textContent = '¡Gracias! Te vamos a contactar pronto.';
-    msgEl.className = 'msg-form ok';
-    document.getElementById('formContacto').reset();
-  } catch (err) {
-    msgEl.textContent = err.message || 'No se pudo enviar el mensaje. Intenta de nuevo.';
-    msgEl.className = 'msg-form error';
-  } finally {
-    btn.disabled = false;
-  }
-});
 
 const dropdownProducto = document.getElementById('navbarDropdownProducto');
 document.getElementById('navbarBtnProducto').addEventListener('click', (e) => {

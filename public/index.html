@@ -1024,16 +1024,6 @@ Total Jugadas: 4
 
   <footer>LUDOX © <span id="anioActual"></span> — Soluciones digitales</footer>
 
-  <!-- ============ MODAL DE CONTACTO / SOLICITAR DEMO ============
-       (18-09-2026) Un solo modal para las 2 cosas — "Solicitar Demo" pidió
-       exactamente el mismo mecanismo que "Contacto" ya tenía (mismos
-       canales + mismo formulario a POST /api/contacto), así que en vez de
-       duplicar el modal entero, este mismo se reusa cambiando el título y
-       el texto según de dónde se abrió (ver abrirContacto(origen) más
-       abajo) — y el mensaje que se manda a Súper-admin queda etiquetado
-       "🎬 SOLICITUD DE DEMO" al principio cuando viene de ese botón, para
-       que se distinga de un contacto normal en la bandeja, sin tocar nada
-       del backend/base de datos. -->
   <div class="overlay" id="overlayContacto">
     <div class="modal">
       <div class="modal-header">
@@ -1051,9 +1041,8 @@ Total Jugadas: 4
         <span class="valor">Abrir chat ↗</span>
       </a>
 
-      <div class="separador-o">o mandanos un mensaje</div>
-
       <form id="formContacto">
+        <div class="separador-o">o mándanos un mensaje</div>
         <div class="campo">
           <label for="ctNombre">Tu nombre (opcional)</label>
           <input type="text" id="ctNombre" maxlength="200" autocomplete="name">
@@ -1144,24 +1133,22 @@ document.getElementById('canalEmail').href = 'mailto:' + EMAIL_CONTACTO;
 
 const overlay = document.getElementById('overlayContacto');
 
-// (18-09-2026) 'contacto' o 'demo' — decide el título/subtítulo del modal
-// y si el mensaje que se manda a Súper-admin queda etiquetado como
-// solicitud de demo (ver TEXTOS_MODAL_CONTACTO y el submit más abajo).
 let origenModalContacto = 'contacto';
-let productoDemo = '';
 const TEXTOS_MODAL_CONTACTO = {
   contacto: { titulo: 'Hablemos', sub: '¿Quieres contratar el servicio para tu grupo? Escribinos por cualquiera de estos medios.' },
-  demo: { titulo: 'Solicita tu demo', sub: 'Te mostramos cómo funciona LUDOX en vivo — escribinos por cualquiera de estos medios o dejanos tus datos y te contactamos.' }
+  demo: { titulo: 'Solicita tu demo', sub: 'Escríbenos por WhatsApp para coordinar tu demo.' }
 };
 
 function abrirContacto(origen, producto = '') {
-  productoDemo = producto;
   origenModalContacto = origen === 'demo' ? 'demo' : 'contacto';
   const mensajeWhatsApp = origenModalContacto === 'demo'
     ? 'Hola, quiero solicitar una demo de ' + (producto || 'Ludox') + '.'
     : 'Hola, quiero información sobre Ludox.';
   whatsappContacto.searchParams.set('text', mensajeWhatsApp);
   canalWhatsApp.href = whatsappContacto.href;
+  const soloWhatsApp = origenModalContacto === 'demo';
+  document.getElementById('canalEmail').style.display = soloWhatsApp ? 'none' : '';
+  document.getElementById('formContacto').hidden = soloWhatsApp;
   const textos = TEXTOS_MODAL_CONTACTO[origenModalContacto];
   document.getElementById('tituloModalContacto').textContent = producto ? 'Solicita una demo de ' + producto : textos.titulo;
   document.getElementById('subModalContacto').textContent = textos.sub;
@@ -1207,20 +1194,13 @@ document.getElementById('formContacto').addEventListener('submit', async (e) => 
   const msgEl = document.getElementById('msgFormContacto');
   const nombre = document.getElementById('ctNombre').value.trim();
   const contacto = document.getElementById('ctContacto').value.trim();
-  let mensaje = document.getElementById('ctMensaje').value.trim();
+  if (origenModalContacto === 'demo') return;
+  const mensaje = document.getElementById('ctMensaje').value.trim();
 
   if (!contacto || !mensaje) {
     msgEl.textContent = 'Completa al menos el contacto y el mensaje.';
     msgEl.className = 'msg-form error';
     return;
-  }
-
-  // (18-09-2026) Mismo mecanismo/tabla que "Contacto" de siempre — la
-  // única diferencia de una "Solicitud de Demo" es esta etiqueta al
-  // principio del mensaje, para que se note de un vistazo en la bandeja
-  // de Súper-admin sin necesitar ninguna columna/ruta nueva.
-  if (origenModalContacto === 'demo') {
-    mensaje = ['🎬 SOLICITUD DE DEMO', productoDemo, mensaje].filter(Boolean).join('\n');
   }
 
   btn.disabled = true;

@@ -14,6 +14,11 @@ const router = express.Router();
 router.post('/', asyncHandler(async (req, res) => {
   const { nombre, contacto, mensaje } = req.body || {};
 
+  // Las versiones antiguas de la portada pueden seguir abiertas en el navegador.
+  if (/^(?:🎬 SOLICITUD DE DEMO|💰 SOLICITUD YA!)/u.test(String(mensaje || '').trim())) {
+    return res.status(400).json({ error: 'Solicita tu demo por WhatsApp en https://wa.me/12063127145.' });
+  }
+
   if (!contacto || !String(contacto).trim()) {
     return res.status(400).json({ error: 'Dejanos un email o teléfono para poder responderte.' });
   }
