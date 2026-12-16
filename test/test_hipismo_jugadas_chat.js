@@ -450,6 +450,11 @@ check(m.interpretarOferta('Juego 2.000 3p del 1').monto === 2000 && m.interpreta
 check(m.interpretarOferta('Juego 2000 hola').ok === false && m.interpretarOferta('Juego 2000').ok === false, 'sin una apuesta reconocible sigue siendo "mal escrita"');
 eq(m.interpretarOferta('Consigo 10a7 el 3. 300'), m.interpretarOferta('Consigo 10a7 el 3 con 300'), 'el punto suelto después del caballo no cambia la jugada');
 eq(m.interpretarOferta('Consigo 10a7 el 3. 1.300,50').monto, 1300.5, 'el punto suelto no altera los separadores del monto');
+eq(m.interpretarOferta('Juego 3y3nn del 5 1500'), m.interpretarOferta('Juego 3y3 del 5 con 1500'), '3y3nn equivale a 3y3');
+eq(m.interpretarOferta('Juego 3NN del 5 con 1500'), m.interpretarOferta('Juego 3n del 5 con 1500'), 'NN también se reconoce en nini individual');
+eq(m.interpretarOferta('Juego 2 y 3nn del 5 1500'), m.interpretarOferta('Juego 2 y 3n del 5 1500'), 'NN se reconoce en la modalidad abreviada con espacios');
+eq(m.interpretarRespuesta('Juegue'), m.interpretarRespuesta('Jugué'), 'Juegue conserva el rol de Jugué');
+eq(m.interpretarRespuesta('Jugov 100'), m.interpretarRespuesta('Jugó 100'), 'Jugov conserva el monto de Jugó');
 eq(m.interpretarRespuesta('Jguo'), m.interpretarRespuesta('Jugó'), 'Jguo equivale a Jugó');
 eq(m.interpretarRespuesta('JGO 100'), m.interpretarRespuesta('Jugó 100'), 'JGO conserva un monto explícito');
 eq(m.interpretarRespuesta('Jugueb'), { tipo: 'todo', rol: 'juega' }, 'Jugueb equivale a Jugué');
