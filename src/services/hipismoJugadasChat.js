@@ -100,7 +100,7 @@ function interpretarOfertaBase(texto) {
     conRecibo = true;
     t = t.replace(mC[0], ' ');
   }
-  const mM = t.match(new RegExp('\\bcon\\s+(' + MONTO_SRC + ')(?![\\d.,])(?:\\s*\\$)?', 'i'));
+  const mM = t.match(new RegExp('\\b(?:con|cm)\\s+(' + MONTO_SRC + ')(?![\\d.,])(?:\\s*\\$)?', 'i'));
   if (mM) {
     monto = parseMontoChat(mM[1]);
     t = t.replace(mM[0], ' ');
