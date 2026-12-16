@@ -114,16 +114,16 @@ function interpretarOfertaBase(texto) {
 
   // Ya se extrajo el monto. «10a7 el 3. 300» deja un punto suelto tras el caballo.
   t = t.replace(/(\d)\s*\.\s*$/, '$1');
-  // «3y3nn» es 3y3 y «3nn» es 3n (nini). Solo normaliza tokens de modalidad.
+  // «3y3nn» es 3y3. «3nn» y «3 nini» son 3n.
   t = t.replace(/(^|[\s/+&-])(\d{1,2}y\d{1,2})nn(?=$|[\s./+&-])/gi, '$1$2')
-    .replace(/(^|[\s/+&-])(\d{1,2})nn(?=$|[\s./+&-])/gi, '$1$2n');
+    .replace(/(^|[\s/+&-])(\d{1,2})(?:\s*nn|\s*nini)(?=$|[\s./+&-])/gi, '$1$2n');
   // Corrige el separador antes del caballo después de extraer el monto.
   t = t.replace(/\b(del|de|el)\s*\.\s*(?=\d)/gi, '$1 ');
   t = t.replace(/(^|\s)([^\s.]+)\s*\.\s*(?=(?:del|de|el)\s+\d)/gi, (frase, espacio, modalidad) =>
     calc.tokenEsModalidadValida(modalidad) ? espacio + modalidad + ' ' : frase);
-  // En el chat, «10a8 el 1» designa el mismo caballo que «10a8 del 1».
+  // «5N el 2» y «10a8 el 1» admiten el mismo enlace que «del».
   t = t.replace(/^(\s*\S+)\s+el\s+(?=\d)/i, (frase, modalidad) =>
-    decimosN(modalidad.trim().replace(/@/g, 'a')) === null ? frase : modalidad + ' del ');
+    calc.tokenEsModalidadValida(modalidad.trim().replace(/@/g, 'a')) ? modalidad + ' del ' : frase);
   t = t.replace(/(\d)\s*x\s*(\d)/gi, '$1x$2').trim();
   // «La 26» y «la 246» son grupos de caballos. Sin «la», 26 sigue siendo un solo número.
   t = t.replace(/(^|\s)la\s+(\d+(?:(?:\s*[.,]\s*|\s+y\s+)\d+)*)(?=\s|$)/i, (_, prefijo, caballos) => {
@@ -179,7 +179,7 @@ function interpretarOferta(texto) {
   if (r === null || r.ok) return r;
   const m = parada.match(new RegExp('^(juego|juega|jugar|jugando|jugamos|consigo|consigue)\\s+(' + MONTO_SRC + ')\\s+(\\S.*)$', 'i'));
   if (m) {
-    const r2 = interpretarOfertaBase(m[1] + ' ' + m[3] + ' con ' + m[2]);
+    const r2 = interpretarOfertaBase(m[1] + ' ' + m[3].replace(/^al\s+(?=\d)/i, '') + ' con ' + m[2]);
     if (r2 && r2.ok) return r2;
   }
   return r;
