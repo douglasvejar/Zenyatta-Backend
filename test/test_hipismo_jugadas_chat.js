@@ -451,6 +451,17 @@ check(m.interpretarOferta('Juego 2000 hola').ok === false && m.interpretarOferta
 eq(m.interpretarOferta('Consigo 10a7 el 3. 300'), m.interpretarOferta('Consigo 10a7 el 3 con 300'), 'el punto suelto después del caballo no cambia la jugada');
 eq(m.interpretarOferta('Consigo 10a7 el 3. 1.300,50').monto, 1300.5, 'el punto suelto no altera los separadores del monto');
 eq(m.interpretarOferta('Juego 2p y 2y3 del 12 cm 600'), m.interpretarOferta('Juego 2p y 2y3 del 12 con 600'), 'cm introduce el monto sin cambiar el combo');
+for (let puestos = 1; puestos <= 99; puestos++) {
+  const caballo = 100 - puestos;
+  const oferta = m.interpretarOferta(`Juego a ${puestos} puestos del caballo número ${caballo} con 1.500,50`);
+  const canonica = m.interpretarOferta(`Juego ${puestos}P del ${caballo} con 1.500,50`);
+  if (!oferta.ok || oferta.apuesta.modalidad !== `${puestos}p` || oferta.apuesta.grupo[0] !== caballo ||
+      JSON.stringify(oferta) !== JSON.stringify(canonica)) throw new Error(`Puestos ${puestos}, caballo ${caballo}`);
+}
+eq(m.interpretarOferta('Consigo 500 al 4 ptos. del ejemplar 12'), m.interpretarOferta('Consigo 4P del 12 con 500'), 'puestos con monto primero y caballo de dos cifras');
+eq(m.interpretarOferta('Juego 2 puestos y 2y3 del caballo 12 cm 600'), m.interpretarOferta('Juego 2P y 2Y3 del 12 con 600'), 'puestos escritos en una modalidad combinada');
+check(m.interpretarOferta('Juego 2 puestos del caballo 12').ok === false, 'el caballo nunca sustituye un monto faltante');
+
 const niniEsperado = { ok: true, lado: 'recibo', monto: 500, apuesta: { cruce: null, grupo: [2], modalidad: '5n' }, cuota: null };
 for (const frase of ['Consigo 5 nini del 2 con 500', 'Consigo 5NN del 2 cm 500', 'Consigo 5N el 2. 500',
   'Consigo 500 al 5 nini del 2', 'Consigo 5nini del 2 500', 'Consigo 5 NN del 2 500']) {
