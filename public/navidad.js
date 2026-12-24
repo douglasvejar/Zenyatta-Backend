@@ -1,67 +1,175 @@
-// navidad.js — franja navideña arriba de todos los módulos (temporada de Navidad y Año Nuevo 2027).
-// Pedido del usuario (12-11-2026): "a todos los módulos agregarle arriba objetos de Navidad y un mensaje: Feliz Navidad y próspero
-// Año 2027 te desea LudoxApp". Es temporal: en enero se quita borrando la línea <script src="navidad.js"> de cada página
-// (o simplemente poniendo NAVIDAD_ACTIVA = false aquí abajo) y todo vuelve a como estaba. No toca ninguna otra cosa de la página.
-// Es FIJA: no tiene botón para cerrarla (pedido del usuario, 12-11-2026); solo se quita desde aquí en enero.
+// Barra compartida de Navidad y Año Nuevo 2027.
 (function () {
   'use strict';
+
   const NAVIDAD_ACTIVA = true;
-  if (!NAVIDAD_ACTIVA || window.__navidad) return; window.__navidad = true;
-  try { sessionStorage.removeItem('ludox_navidad_oculta'); } catch (e) { /* sin almacenamiento: no importa */ }
-  const COL = ['#e63946', '#f4b942', '#2a9d8f', '#3a86ff', '#ff7aa2'];
-  const st = document.createElement('style');
-  st.textContent = `
-.nav-franja{position:relative;z-index:50;box-sizing:border-box;flex:none;align-self:stretch;width:100%;height:66px;overflow:hidden;color:#fff7e0;background:linear-gradient(180deg,#0f4a3c 0%,#165c49 55%,#1b6b55 100%);border-bottom:3px solid #f4b942;box-shadow:0 4px 14px rgba(15,74,60,.28);display:flex;align-items:center;justify-content:center;font-family:'Outfit','Inter',sans-serif}
-.nav-luces{position:absolute;left:0;top:0;width:100%;height:26px;pointer-events:none}
-.nav-fest{position:absolute;top:-8px;height:22px;border-bottom:1.6px solid #0a2f26;border-radius:0 0 50% 50%;box-sizing:border-box}
-.nav-bulbo{position:absolute;width:8px;height:11px;margin-left:-4px;border-radius:50% 50% 55% 55%;box-shadow:0 0 8px 1px currentColor;animation:navTit 1.8s ease-in-out infinite}
-@keyframes navTit{0%,100%{opacity:1}50%{opacity:.35}}
-.nav-msg{position:relative;z-index:2;text-align:center;line-height:1.2;padding:12px 90px 0;max-width:100%}
-.nav-msg b{font-size:19px;font-weight:800;letter-spacing:.01em;color:#fff7e0;text-shadow:0 1px 0 rgba(0,0,0,.3)}
-.nav-msg b em{font-style:normal;color:#ffd166}
-.nav-msg span{display:block;font-size:12.5px;color:#cfe9dc;margin-top:2px;letter-spacing:.04em}
-.nav-deco{position:absolute;top:0;bottom:0;display:flex;align-items:flex-end;pointer-events:none}
-.nav-deco.izq{left:10px}.nav-deco.der{right:14px}
-.nav-deco svg{height:60px;width:auto;display:block;overflow:visible}
-.nav-col{transform-origin:50% 0;animation:navBal 3.2s ease-in-out infinite}
-@keyframes navBal{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
-.nav-nieve{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.nav-nieve i{position:absolute;top:-8px;width:5px;height:5px;border-radius:50%;background:#fff;opacity:.85;animation:navCae linear infinite}
-@keyframes navCae{to{transform:translateY(80px) translateX(14px)}}
-@media (max-width:760px){.nav-franja{height:64px}.nav-msg{padding:14px 14px 0}.nav-msg b{font-size:14.5px}.nav-msg span{font-size:11.5px;margin-top:1px}.nav-deco{display:none}}
-html.nav-activa .marca-esquina{top:78px!important}
-@media (max-width:760px){html.nav-activa .marca-esquina{top:72px!important}}
-@media (prefers-reduced-motion:reduce){.nav-bulbo,.nav-col,.nav-nieve i{animation:none}}`;
-  (document.head || document.documentElement).appendChild(st);
+  if (!NAVIDAD_ACTIVA || window.__navidad) return;
+  window.__navidad = true;
 
-  // guirnalda: cable en festones + bombillos que siguen la curva
-  const SEG = 7, PER = 7; let luces = '';
-  for (let k = 0; k < SEG; k++) luces += `<div class="nav-fest" style="left:${k * 100 / SEG}%;width:${100 / SEG}%"></div>`;
-  for (let k = 0; k < SEG; k++) for (let j = 0; j < PER; j++) {
-    const t = (j + 0.5) / PER, x = (k + t) * 100 / SEG, y = 2 + Math.sin(t * Math.PI) * 13, i = k * PER + j;
-    luces += `<span class="nav-bulbo" style="left:${x}%;top:${y}px;background:${COL[i % COL.length]};color:${COL[i % COL.length]};animation-delay:${(i % 5) * .35}s"></span>`;
+  const estilos = document.createElement('style');
+  estilos.textContent = `
+.nav-franja {
+  --nav-lima: #d5fa78;
+  position: relative;
+  isolation: isolate;
+  z-index: 50;
+  overflow: hidden;
+  box-sizing: border-box;
+  flex: none;
+  align-self: stretch;
+  width: 100%;
+  min-height: 66px;
+  display: grid;
+  place-items: center;
+  color: #f5fff8;
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  background:
+    linear-gradient(90deg, transparent, #08171bf5 34%, #08171bf5 66%, transparent),
+    radial-gradient(ellipse at 12% 105%, #175345, transparent 52%),
+    radial-gradient(ellipse at 88% 0%, #214645, transparent 48%),
+    #08171b;
+  border-bottom: 1px solid #437260;
+  box-shadow: 0 4px 16px #081c1c40;
+}
+.nav-franja::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(#a4fbd719 1px, transparent 1px),
+    linear-gradient(90deg, #a4fbd719 1px, transparent 1px);
+  background-size: 18px 18px;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent 37%, transparent 63%, #000);
+  mask-image: linear-gradient(90deg, #000, transparent 37%, transparent 63%, #000);
+}
+.nav-franja::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #79dfba 24%, var(--nav-lima) 50%, #79dfba 76%, transparent);
+}
+.nav-msg {
+  z-index: 1;
+  padding: 7px clamp(12px, 13vw, 185px);
+  text-align: center;
+  line-height: 1.14;
+}
+.nav-msg b {
+  display: block;
+  color: #f5fff8;
+  font-size: clamp(15px, 2.05vw, 22px);
+  font-weight: 800;
+  letter-spacing: -.015em;
+}
+.nav-msg em {
+  color: var(--nav-lima);
+  font-style: normal;
+  white-space: nowrap;
+}
+.nav-msg span {
+  display: block;
+  margin-top: 4px;
+  color: #bad9d2;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .13em;
+}
+.nav-deco {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(31vw, 500px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.nav-deco.der { inset: 0 0 0 auto; transform: scaleX(-1); }
+.nav-deco svg { display: block; width: 100%; height: 100%; }
+.nav-circuit { stroke: #5bd1ab; opacity: .45; }
+.nav-figura { stroke: #99e7c6; }
+.nav-estrella { fill: var(--nav-lima); }
+.nav-pulso {
+  stroke: var(--nav-lima);
+  stroke-dasharray: 15 340;
+  animation: nav-circuito 5.2s linear infinite;
+}
+.nav-deco.der .nav-pulso { animation-delay: -2.5s; }
+@keyframes nav-circuito { from { stroke-dashoffset: 35; } to { stroke-dashoffset: -320; } }
+.nav-nieve { position: absolute; inset: 0; pointer-events: none; }
+.nav-nieve i {
+  position: absolute;
+  width: var(--tam);
+  height: var(--tam);
+  border-radius: 50%;
+  background: #d5ffec;
+  opacity: .52;
+  animation: nav-nieve 5s ease-in-out infinite alternate;
+}
+@keyframes nav-nieve {
+  to { transform: translate(8px, 13px); opacity: .12; }
+}
+html.nav-activa .marca-esquina { top: 78px !important; }
+@media (max-width: 760px) {
+  .nav-franja { min-height: 64px; }
+  .nav-msg { padding-inline: 26px; }
+  .nav-deco { width: 16vw; opacity: .65; }
+  .nav-deco svg { width: 170px; }
+  html.nav-activa .marca-esquina { top: 72px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-pulso, .nav-nieve i { animation: none; }
+}
+`;
+  (document.head || document.documentElement).appendChild(estilos);
+
+  const circuito = 'M0 15h77l13 13h67l12-13h82l15 15h105';
+  const figura = icono => `
+    <svg viewBox="0 0 410 66" preserveAspectRatio="xMinYMid meet" fill="none" focusable="false">
+      <path class="nav-circuit" d="${circuito} M0 51h91l12-13h51l15 15h85l13-14h61" />
+      <path class="nav-pulso" d="${circuito}" stroke-width="2" stroke-linecap="round" />
+      <path class="nav-circuit" d="M110 51h42m37-27h28m49 32h27" stroke-dasharray="2 5" />
+      <g transform="translate(24 9)">${icono}</g>
+    </svg>`;
+  const arbol = `
+    <path class="nav-figura" d="m24 10-12 14h6L7 35h10L3 44h42L31 35h10L30 24h6L24 10Zm0 34v6" stroke-width="1.35" stroke-linejoin="round"/>
+    <path class="nav-estrella" d="m24 0 1.5 3.5 3.8.3-2.9 2.4.9 3.8L24 8l-3.3 2 .9-3.8-2.9-2.4 3.8-.3Z"/>
+    <circle class="nav-estrella" cx="20" cy="30" r="1.5"/><circle class="nav-estrella" cx="29" cy="39" r="1.5"/>`;
+  const adorno = `
+    <path class="nav-figura" d="M24 0v12m-4 1h8v5h-8zM14 33h20" stroke-width="1.35"/>
+    <circle class="nav-figura" cx="24" cy="33" r="15" stroke-width="1.35"/>
+    <path class="nav-figura" d="M11 27c8 6 18 6 26 0M11 39c8-6 18-6 26 0" stroke-width="1.35"/>
+    <circle class="nav-estrella" cx="24" cy="33" r="2"/>`;
+
+  const franja = document.createElement('div');
+  franja.className = 'nav-franja';
+  franja.setAttribute('role', 'note');
+  const copos = Array.from({ length: 18 }, (_, i) => {
+    const distancia = 3 + (i * 7 % 26);
+    const x = i % 2 ? 100 - distancia : distancia;
+    return `<i style="left:${x}%;top:${11 + i * 17 % 45}px;--tam:${2 + i % 3}px;animation-delay:${-i * .53}s"></i>`;
+  }).join('');
+  franja.innerHTML = `
+    <div class="nav-nieve" aria-hidden="true">${copos}</div>
+    <div class="nav-deco" aria-hidden="true">${figura(arbol)}</div>
+    <div class="nav-msg"><b>¡Feliz Navidad y próspero <em>Año 2027</em>!</b><span>te desea LudoxApp</span></div>
+    <div class="nav-deco der" aria-hidden="true">${figura(adorno)}</div>`;
+
+  // Compensa el relleno del body en los módulos que usan márgenes interiores.
+  function ajustar() {
+    const { paddingTop, paddingRight, paddingLeft } = getComputedStyle(document.body);
+    franja.style.margin = `-${paddingTop} -${paddingRight} 0 -${paddingLeft}`;
+    franja.style.width = `calc(100% + ${parseFloat(paddingLeft) + parseFloat(paddingRight)}px)`;
   }
-  const cable = '';
-  const arbol = c => `<svg viewBox="0 0 60 64"><g>
-    <polygon points="30,4 36,16 24,16" fill="#1f8f4f"/><polygon points="30,12 42,32 18,32" fill="#23a05a"/><polygon points="30,26 48,50 12,50" fill="#2cb867"/>
-    <rect x="26" y="50" width="8" height="10" rx="1.5" fill="#8a5a2b"/>
-    <polygon points="30,0 31.8,4.6 36.6,4.8 32.8,7.7 34.2,12.4 30,9.7 25.8,12.4 27.2,7.7 23.4,4.8 28.2,4.6" fill="#ffd166"/>
-    <circle cx="28" cy="24" r="2.4" fill="#e63946"/><circle cx="35" cy="38" r="2.6" fill="#f4b942"/><circle cx="23" cy="42" r="2.4" fill="#3a86ff"/><circle cx="38" cy="45" r="2.2" fill="#ff7aa2"/><circle cx="30" cy="35" r="2.2" fill="#fff"/></g></svg>`;
-  const bola = (c, d) => `<svg viewBox="0 0 24 64" class="nav-col" style="animation-delay:${d}s"><line x1="12" y1="0" x2="12" y2="26" stroke="#d9c58a" stroke-width="1.3"/><rect x="9.5" y="24" width="5" height="4" rx="1" fill="#ffd166"/><circle cx="12" cy="38" r="11" fill="${c}"/><ellipse cx="8.5" cy="33" rx="3" ry="4.4" fill="#fff" opacity=".35"/><path d="M3 38 Q12 44 21 38" stroke="#fff" stroke-width="1.5" fill="none" opacity=".6"/></svg>`;
-  const baston = `<svg viewBox="0 0 34 64"><path d="M10 62 L10 24 Q10 8 22 8 Q30 8 30 18" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M10 62 L10 24 Q10 8 22 8 Q30 8 30 18" fill="none" stroke="#e63946" stroke-width="7" stroke-linecap="round" stroke-dasharray="5 7"/></svg>`;
-  const regalo = `<svg viewBox="0 0 40 64"><rect x="4" y="34" width="32" height="26" rx="3" fill="#e63946"/><rect x="17" y="34" width="6" height="26" fill="#ffd166"/><rect x="2" y="28" width="36" height="9" rx="3" fill="#f05a67"/><rect x="17" y="28" width="6" height="9" fill="#ffd166"/><path d="M20 28 Q10 14 14 20 Q18 24 20 28 Q22 24 26 20 Q30 14 20 28" fill="#ffd166"/></svg>`;
 
-  const f = document.createElement('div');
-  f.className = 'nav-franja'; f.setAttribute('role', 'note');
-  let nieve = ''; for (let i = 0; i < 26; i++) nieve += `<i style="left:${(i * 37) % 100}%;animation-duration:${3 + (i % 5) * .9}s;animation-delay:${-(i % 7) * .8}s;width:${3 + i % 3}px;height:${3 + i % 3}px"></i>`;
-  f.innerHTML = `
-  <div class="nav-nieve">${nieve}</div>
-  <div class="nav-luces">${luces}</div>
-  <div class="nav-deco izq">${arbol()}${bola('#e63946', 0)}${regalo}${bola('#3a86ff', .6)}</div>
-  <div class="nav-msg"><b>🎄 ¡Feliz Navidad y próspero <em>Año 2027</em>!</b><span>te desea LudoxApp</span></div>
-  <div class="nav-deco der">${bola('#f4b942', .3)}${baston}${bola('#ff7aa2', .9)}${regalo}${arbol()}</div>`;
-  // A pantalla completa: si la página le pone relleno al <body> (20 px en varios módulos), la franja lo compensa para pegarse a los bordes.
-  const ajustar = () => { try { const c = getComputedStyle(document.body); f.style.margin = `-${c.paddingTop} -${c.paddingRight} 0 -${c.paddingLeft}`; f.style.width = `calc(100% + ${parseFloat(c.paddingLeft) + parseFloat(c.paddingRight)}px)`; } catch (e) { /* no crítico */ } };
-  const poner = () => { document.body.insertBefore(f, document.body.firstChild); document.documentElement.classList.add('nav-activa'); ajustar(); window.addEventListener('resize', ajustar); };
-  if (document.body) poner(); else document.addEventListener('DOMContentLoaded', poner);
+  function poner() {
+    document.body.prepend(franja);
+    document.documentElement.classList.add('nav-activa');
+    ajustar();
+    window.addEventListener('resize', ajustar);
+  }
+
+  if (document.body) poner();
+  else document.addEventListener('DOMContentLoaded', poner, { once: true });
 })();
