@@ -749,45 +749,47 @@
     position: fixed;
     inset: 0;
     z-index: 0;
-    background: #0a1220 url("img/ludox-acceso-deportivo.jpg") center / cover no-repeat;
+    overflow: hidden;
     pointer-events: none;
+    background:
+      radial-gradient(ellipse at 13% 80%, #123625 0%, transparent 54%),
+      radial-gradient(ellipse at 88% 12%, #18391f 0%, transparent 48%),
+      #050d0e;
   }
   .fondo-login::after {
     content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse at 50% 32%, transparent 18%, rgba(4, 9, 19, .50) 100%);
+    background: radial-gradient(ellipse at 50% 48%, rgb(5 13 14 / 38%), transparent 85%);
   }
-  .fondo-video-login {
+  .aurora-login {
+    display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    opacity: 0;
   }
-  .fondo-video-login.reproduciendo { opacity: 1; }
-  .login-shell .fondo-login-control {
-    position: fixed;
-    right: 16px;
-    bottom: 16px;
-    min-height: 44px;
-    padding: 8px 13px;
-    background: #101923;
-    border: 1px solid #61776a;
-    color: #e2eee6;
-    font-size: 13px;
+  .aurora-login-cinta {
+    transform-origin: center;
+    animation: aurora-login-fluir 17s ease-in-out infinite alternate;
   }
-  .fondo-login-control:focus-visible { outline: 2px solid #d5fa7e; outline-offset: 3px; }
-  @media (max-width: 720px), (pointer: coarse), (prefers-reduced-motion: reduce) {
-    .fondo-video-login, .fondo-login-control { display: none; }
+  .aurora-login-cinta-secundaria {
+    animation-duration: 23s;
+    animation-delay: -9s;
+    animation-direction: alternate-reverse;
+  }
+  @keyframes aurora-login-fluir {
+    0% { transform: translate(-3%, 4%) rotate(-4deg) scale(1.05); opacity: .72; }
+    52% { transform: translate(3%, -2%) rotate(2deg) scale(1.12); opacity: 1; }
+    100% { transform: translate(-1%, -5%) rotate(5deg) scale(1.07); opacity: .84; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .aurora-login-cinta { animation: none; }
   }
 
   /* =================================================================
      MARCA "Ludox Venezuela 🇻🇪" en la esquina, clickeable → index.html
      (18-09-2026) — misma marca del resto de la app, con fondo propio
      semitransparente + blur para que se lea bien encima de cualquier
-     fondo (el oscuro de siempre o el video de arriba). z-index alto
-     para quedar SIEMPRE por encima de ese video/degradado y de la
-     marca de agua del logo (.fondo-logo-marca).
+     fondo de Aurora Ludox.
      ================================================================= */
   .marca-esquina {
     position: fixed;
@@ -1116,8 +1118,41 @@
      ================================================================= -->
 <div class="login-shell" id="vistaLogin">
   <div class="fondo-login" aria-hidden="true">
-    <!-- Tomas: hipódromo (Pixabay 7969) y campos nocturnos (Mixkit 42355). -->
-    <video class="fondo-video-login" id="videoFondoLogin" data-src="videos/ludox-acceso-deportivo.mp4" preload="none" muted playsinline loop></video>
+    <svg class="aurora-login" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" focusable="false">
+      <defs>
+        <linearGradient id="aurora-login-seda" x1="0" y1="1" x2="1" y2="0">
+          <stop stop-color="#087960" stop-opacity="0"/>
+          <stop offset=".43" stop-color="#2cc77c" stop-opacity=".44"/>
+          <stop offset=".73" stop-color="#abe65c" stop-opacity=".28"/>
+          <stop offset="1" stop-color="#e2ffab" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="aurora-login-filo">
+          <stop stop-color="#1fae87" stop-opacity="0"/>
+          <stop offset=".38" stop-color="#49e8ad" stop-opacity=".53"/>
+          <stop offset=".71" stop-color="#cdfa83" stop-opacity=".72"/>
+          <stop offset="1" stop-color="#cdfa83" stop-opacity="0"/>
+        </linearGradient>
+        <filter id="aurora-login-halo" x="-30%" y="-50%" width="160%" height="200%">
+          <feGaussianBlur stdDeviation="18"/>
+        </filter>
+      </defs>
+      <g class="aurora-login-cinta">
+        <path fill="url(#aurora-login-seda)" filter="url(#aurora-login-halo)"
+          d="M-130 620C250 810 330 417 785 307S1280 210 1510-110L1510 66C1340 333 1090 391 793 428S303 873-130 733Z"/>
+        <path fill="url(#aurora-login-seda)"
+          d="M-130 620C250 810 330 417 785 307S1280 210 1510-110L1510-30C1270 265 1090 365 793 389S303 846-130 651Z"/>
+        <path fill="none" stroke="url(#aurora-login-filo)" stroke-width="1.8"
+          d="M-130 620C250 810 330 417 785 307S1280 210 1510-110"/>
+      </g>
+      <g class="aurora-login-cinta aurora-login-cinta-secundaria">
+        <path fill="url(#aurora-login-seda)" filter="url(#aurora-login-halo)"
+          d="M-120 948C274 672 623 856 983 604S1150 483 1490 363L1490 467C1170 611 1210 575 1001 718S301 771-120 1030Z"/>
+        <path fill="url(#aurora-login-seda)"
+          d="M-120 948C274 672 623 856 983 604S1150 483 1490 363L1490 397C1170 549 1220 543 1001 661S301 728-120 981Z"/>
+        <path fill="none" stroke="url(#aurora-login-filo)" stroke-width="1.4"
+          d="M-120 948C274 672 623 856 983 604S1150 483 1490 363"/>
+      </g>
+    </svg>
   </div>
   <div class="login-presentacion">
     <div class="login-logo-principal" role="img" aria-label="Robot de Ludox junto al logo verde">
@@ -1171,7 +1206,6 @@
       <p id="loginError" role="alert"></p>
     </div>
   </div>
-  <button type="button" id="controlFondoLogin" class="fondo-login-control" hidden>Pausar fondo</button>
 </div>
 
 <!-- ================================================================
@@ -2572,55 +2606,6 @@ ronaldo -267" style="width:100%; font-family:monospace;"></textarea>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="app.js"></script>
 <script>
-  (() => {
-    const login = document.getElementById('vistaLogin');
-    const video = document.getElementById('videoFondoLogin');
-    const control = document.getElementById('controlFondoLogin');
-    const fondoFijo = window.matchMedia('(max-width: 720px), (pointer: coarse), (prefers-reduced-motion: reduce)');
-    let pausado = false;
-
-    function actualizarFondo() {
-      if (fondoFijo.matches) {
-        video.pause();
-        if (video.hasAttribute('src')) {
-          video.removeAttribute('src');
-          video.load();
-        }
-        video.classList.remove('reproduciendo');
-        control.hidden = true;
-        return;
-      }
-      if (login.style.display === 'none' || document.hidden || pausado) {
-        video.pause();
-        return;
-      }
-      if (!video.hasAttribute('src')) video.src = video.dataset.src;
-      video.play().catch(() => {});
-    }
-
-    video.addEventListener('playing', () => {
-      if (fondoFijo.matches || login.style.display === 'none' || document.hidden || pausado) {
-        video.pause();
-        return;
-      }
-      video.classList.add('reproduciendo');
-      control.hidden = false;
-    });
-    video.addEventListener('error', () => {
-      video.classList.remove('reproduciendo');
-      control.hidden = true;
-    });
-    control.addEventListener('click', () => {
-      pausado = !pausado;
-      control.textContent = pausado ? 'Reproducir fondo' : 'Pausar fondo';
-      actualizarFondo();
-    });
-    fondoFijo.addEventListener('change', actualizarFondo);
-    document.addEventListener('visibilitychange', actualizarFondo);
-    new MutationObserver(actualizarFondo).observe(login, { attributes: true, attributeFilter: ['style'] });
-    actualizarFondo();
-  })();
-
   // (24-09-2026, segunda vuelta) El rail "Mesa de Operador"
   // (#sidebarAdmin) ya no se expande/colapsa con el mouse — ver el
   // comentario grande junto a ".sidebar-admin" en el <style> (el usuario
