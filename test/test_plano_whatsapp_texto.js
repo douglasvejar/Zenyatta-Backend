@@ -84,44 +84,34 @@ check(textoCierre.includes('✅ *SÁBANA FINAL — todos los resultados*'), 'esF
 const textoSinTickets = generarTextoListadoSabana({ fecha: '2026-09-03', tickets: [] }, {});
 check(textoSinTickets.includes('(sin tickets todavía)'), 'un día sin tickets todavía no revienta, avisa "(sin tickets todavía)"');
 
-// --- 6) generarTextoTotalesDia: mismas fórmulas que el Plano de WhatsApp de siempre ---
-// Mismo criterio ya verificado en test_sabana_polla_y_mayusculas.js:
-// resultadoSabana = -totalBanca - devolucion ; totalDiaCliente = resultadoSabana + polla.
-const respTotales = {
-  fecha: '2026-09-03',
+// --- 6) Cuadre del día con el nombre del grupo, los tickets y el saldo neto ---
+const textoTotales = generarTextoTotalesDia({
+  fecha: '2026-12-27',
+  tickets: [
+    { cliente: 'Camille', estado: 'GANADA' },
+    { cliente: 'Camille', estado: 'GANADA' },
+    { cliente: 'Camille', estado: 'GANADA' },
+    { cliente: 'Camille', estado: 'PERDIDA' },
+    { cliente: 'Camille', estado: 'ANULADA' },
+    { cliente: 'Gianco', estado: 'PERDIDA' }
+  ],
   planoWhatsApp: {
-    totalBanca: -70, // convención CASA (negativo = la banca pagó más de lo que ganó)
-    totalBancaPolla: -70,
-    pollaRegistrada: true,
     totalesClientes: [
-      // PEDRO: arriesgó y ganó -> totalBanca (CASA) = 10 - 90 - 0 = -80 (perdió la casa 80 con la jugada sola);
-      // resultadoSabana = -(-80) - 0 = 80 (el cliente ganó 80); con Polla -50 -> totalDiaCliente = 30.
-      { cliente: 'PEDRO', totalBanca: -80, devolucion: 0, polla: -50, jugoHoy: true, jugoPolla: true },
-      // SOLOPOLLA: no jugó sábana, solo Polla +120.
-      { cliente: 'SOLOPOLLA', totalBanca: 0, devolucion: 0, polla: 120, jugoHoy: false, jugoPolla: true },
-      // MANOLO: tiene comisión (devolucion) pero no jugó nada más hoy ni Polla -> no debería aparecer con línea de total,
-      // pero SÍ con su línea de "%" si la comisión es distinta de 0.
-      { cliente: 'MANOLO', totalBanca: 0, devolucion: 5, polla: 0, jugoHoy: false, jugoPolla: false }
+      { cliente: 'Gianco', totalBanca: 31, jugoHoy: true },
+      { cliente: 'Camille', totalBanca: -690, devolucion: 5, polla: 10, jugoHoy: true, jugoPolla: true }
     ]
   }
-};
-const textoTotales = generarTextoTotalesDia(respTotales);
-check(textoTotales.includes('*TOTALES DEL DÍA*'), 'generarTextoTotalesDia: encabezado fijo "TOTALES DEL DÍA"');
-check(textoTotales.includes('03-09-2026'), 'generarTextoTotalesDia: trae la fecha en DD-MM-YYYY');
-check(textoTotales.includes('*PEDRO*') && textoTotales.includes('+30,00$'), 'PEDRO: resultadoSabana(80) + polla(-50) = +30,00$ (misma fórmula que el Plano de siempre)');
-check(textoTotales.includes('*SOLOPOLLA*') && textoTotales.includes('+120,00$'), 'SOLOPOLLA: solo Polla, +120,00$ (aparece aunque no jugó sábana, por jugoPolla:true)');
-check(!textoTotales.includes('*MANOLO*'), 'MANOLO: ni jugoHoy ni jugoPolla -> no aparece con línea de total');
-check(textoTotales.includes('*% MANOLO*') && textoTotales.includes('+5,00$'), 'MANOLO: sí aparece con su línea de comisión "% MANOLO" (devolucion != 0)');
-check(textoTotales.includes('*TOTAL BANCA*') && textoTotales.includes('-70,00$'), 'TOTAL BANCA general: -70,00$ (planoWhatsApp.totalBanca)');
-check(textoTotales.includes('*🎲 BANCA POLLA*'), 'pollaRegistrada:true -> aparece la línea aparte de BANCA POLLA');
-
-const respTotalesSinPolla = {
-  fecha: '2026-09-04',
-  planoWhatsApp: { totalBanca: 40, totalBancaPolla: 0, pollaRegistrada: false, totalesClientes: [] }
-};
-const textoTotalesSinPolla = generarTextoTotalesDia(respTotalesSinPolla);
-check(!textoTotalesSinPolla.includes('BANCA POLLA'), 'pollaRegistrada:false -> NO aparece la línea de BANCA POLLA (mismo criterio que el Plano de siempre)');
-check(textoTotalesSinPolla.includes('+40,00$'), 'sin clientes con jugadas, igual muestra el TOTAL BANCA general');
+}, { nombreGrupo: 'Deportes Extra' });
+check(textoTotales === [
+  '*CUADRE DEPORTES EXTRA*',
+  '*Fecha:* 27-12-2026 (Domingo)',
+  '➖➖➖➖➖➖➖➖',
+  '*Camille:* +700.00 (3-1) ✅',
+  '*Gianco:* -31.00 (0-1) ❌',
+  '➖➖➖➖➖➖➖➖',
+  '*Total Clientes:* +669.00',
+  '*Total Banca:* -669.00'
+].join('\n'), 'cuadre ordenado con saldo neto y conteo de tickets decididos');
 
 console.log('\n' + pasaron + ' pruebas OK, ' + fallaron + ' fallaron.');
 process.exit(fallaron > 0 ? 1 : 0);

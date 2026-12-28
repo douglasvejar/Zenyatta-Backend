@@ -435,7 +435,7 @@ function fechaMasDias(fechaISO, n) {
   check(resSaldoCompleto.accion === 'TOTALES_ENVIADOS', '"saldo final" con todos los juegos resueltos devuelve TOTALES_ENVIADOS');
   check(sockSaldoCompleto.mensajes.length === 2, 'manda 2 mensajes: el listado final + los totales');
   check(sockSaldoCompleto.mensajes[0].text.includes('✅ *SÁBANA FINAL — todos los resultados*'), 'el primer mensaje ya trae el título de "SÁBANA FINAL" con los íconos puestos');
-  check(sockSaldoCompleto.mensajes[1].text.includes('*TOTALES DEL DÍA*'), 'el segundo mensaje es el de los totales del día');
+  check(sockSaldoCompleto.mensajes[1].text.startsWith('*CUADRE '), 'el segundo mensaje es el de los totales del día');
   const confirmacionCompleta = await estadoDiaConfirmado(GRUPO_ID, HOY);
   check(confirmacionCompleta.confirmado === true, 'con todo resuelto, "saldo final" SÍ confirma el día en Balance General ("como termine el día")');
   const diaTrasSaldoFinal = await (require(path.join(__dirname, '..', 'src', 'services', 'whatsappDiaEstado'))).obtenerEstadoDia(GRUPO_ID, HOY);
@@ -458,7 +458,7 @@ function fechaMasDias(fechaISO, n) {
   const sockCierre = crearSockFalso();
   const resCierre = await whatsappBot.cerrarDiaCompleto(sockCierre, GRUPO_ID, JID, HOY);
   check(resCierre.accion === 'CERRADO', 'con todos los juegos resueltos, el cierre completo corre y devuelve CERRADO');
-  const tipos = sockCierre.mensajes.map(m => m.image ? 'foto' : (m.text.includes('SÁBANA FINAL') ? 'listado' : m.text.includes('*TOTALES DEL DÍA*') ? 'totales' : m.text.includes('*TOTAL DEL GRUPO*') ? 'total_grupo' : m.text.includes('*Cliente:') ? 'cliente' : 'otro'));
+  const tipos = sockCierre.mensajes.map(m => m.image ? 'foto' : (m.text.includes('SÁBANA FINAL') ? 'listado' : m.text.startsWith('*CUADRE ') ? 'totales' : m.text.includes('*TOTAL DEL GRUPO*') ? 'total_grupo' : m.text.includes('*Cliente:') ? 'cliente' : 'otro'));
   check(tipos[0] === 'listado' && tipos[1] === 'totales', 'primero la sábana con todos los juegos resueltos y después los totales del día');
   check(tipos.indexOf('cliente') > 1 && tipos.indexOf('total_grupo') > tipos.lastIndexOf('cliente'), 'luego los clientes de la semana y, de último, el total del grupo');
   check(tipos[tipos.length - 1] === 'foto' && tipos.filter(t => t === 'foto').length === 1, 'y lo último que sale es la foto del balance');
@@ -481,7 +481,7 @@ function fechaMasDias(fechaISO, n) {
   diaCerrado.sabana_final_en = new Date();
   const sockAuto = crearSockFalso();
   const rAuto = await whatsappBot.procesarDiaAbierto(sockAuto, GRUPO_ID, JID, HOY, { forzar: false, cierreCompleto: true });
-  const tiposAuto = sockAuto.mensajes.map(m => m.image ? 'foto' : (m.text.includes('SÁBANA FINAL') ? 'listado' : m.text.includes('*TOTALES DEL DÍA*') ? 'totales' : m.text.includes('*TOTAL DEL GRUPO*') ? 'total_grupo' : m.text.includes('*Cliente:') ? 'cliente' : 'otro'));
+  const tiposAuto = sockAuto.mensajes.map(m => m.image ? 'foto' : (m.text.includes('SÁBANA FINAL') ? 'listado' : m.text.startsWith('*CUADRE ') ? 'totales' : m.text.includes('*TOTAL DEL GRUPO*') ? 'total_grupo' : m.text.includes('*Cliente:') ? 'cliente' : 'otro'));
   check(rAuto.accion === 'ENVIAR_CIERRE' && tiposAuto[0] === 'listado' && tiposAuto[1] === 'totales' && tiposAuto.includes('total_grupo') && tiposAuto[tiposAuto.length - 1] === 'foto', 'con SABANA FINAL + todo resuelto sale solo el cierre completo: sábana, totales del día, total de la semana y foto');
   check(!!diaCerrado.cierre_nocturno_en && !!diaCerrado.cierre_enviado_en, '...y el día queda marcado como cerrado');
   const sockAuto2 = crearSockFalso();

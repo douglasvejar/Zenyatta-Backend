@@ -761,7 +761,7 @@ async function procesarDiaAbierto(sock, grupoId, jid, fecha, { forzar = false, c
     const nombreGrupo = await obtenerNombreGrupo(grupoId);
     const textoListado = generarTextoListadoSabana(resp, { esFinal: true, nombreGrupo });
     await avisar(sock, jid, textoListado);
-    const textoTotales = generarTextoTotalesDia(resp);
+    const textoTotales = generarTextoTotalesDia(resp, { nombreGrupo });
     await avisar(sock, jid, textoTotales);
     await whatsappDiaEstado.registrarEnvioResumen(grupoId, fecha, hashActual);
     await whatsappDiaEstado.marcarCierreEnviado(grupoId, fecha);
@@ -885,7 +885,7 @@ async function manejarComandoSaldoDia(sock, grupoId, jid) {
 
   const textoListado = generarTextoListadoSabana(resp, { esFinal: true, nombreGrupo });
   await avisar(sock, jid, textoListado);
-  const textoTotales = generarTextoTotalesDia(resp);
+  const textoTotales = generarTextoTotalesDia(resp, { nombreGrupo });
   await avisar(sock, jid, textoTotales);
   await whatsappDiaEstado.registrarEnvioResumen(grupoId, fecha, hashActual);
   try {
@@ -1020,7 +1020,7 @@ async function cerrarDiaCompleto(sock, grupoId, jid, fecha) {
 
   const nombreGrupo = await obtenerNombreGrupo(grupoId);
   await avisar(sock, jid, generarTextoListadoSabana(resp, { esFinal: true, nombreGrupo }));
-  await avisar(sock, jid, generarTextoTotalesDia(resp));
+  await avisar(sock, jid, generarTextoTotalesDia(resp, { nombreGrupo }));
   await whatsappDiaEstado.registrarEnvioResumen(grupoId, fecha, whatsappResumenDia.calcularHashTickets(resp.tickets));
   if (!estadoDia.cierreEnviadoEn) await whatsappDiaEstado.marcarCierreEnviado(grupoId, fecha);
   try {

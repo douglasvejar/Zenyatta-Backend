@@ -111,46 +111,39 @@ function generarTextoListadoSabana(resp, opciones = {}) {
   return partes.join('\n').replace(/\n+$/, '');
 }
 
-// Mensaje 2: SOLO los totales del día (por cliente + TOTAL BANCA) — el
-// mismo criterio de siempre (Polla ya sumada/restada cuando esa fecha la
-// tiene registrada, comisión aparte en su propia línea). Se manda una
-// única vez, en el cierre, después del listado de arriba.
-function generarTextoTotalesDia(resp) {
-  const totalesClientes = (resp.planoWhatsApp && resp.planoWhatsApp.totalesClientes) || [];
-  const partes = [];
-  partes.push('*TOTALES DEL DÍA*');
-  const fechaFmt = formatFechaPlano(resp.fecha);
-  if (fechaFmt) partes.push(fechaFmt);
-  partes.push('');
-
-  totalesClientes.forEach(c => {
-    // Mismo cálculo que generarPlanoWhatsApp() en app.js: c.totalBanca
-    // viene en convención CASA con la comisión ya restada adentro, así
-    // que "-c.totalBanca - c.devolucion" da el resultado de las apuestas
-    // SOLO (sin comisión) — y se le suma la Polla del día para el total
-    // final del cliente.
-    const resultadoSabana = -c.totalBanca - c.devolucion;
-    const totalDiaCliente = resultadoSabana + (c.polla || 0);
-    if (c.jugoHoy || c.jugoPolla) {
-      partes.push(' *' + c.cliente + '* ');
-      partes.push(formatDineroPlano(totalDiaCliente));
-    }
-    if (Math.abs(c.devolucion) > 0.001) {
-      partes.push('*% ' + c.cliente + '*');
-      partes.push('+' + Math.abs(redondear2(c.devolucion)).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '$');
-    }
-  });
-
-  partes.push('');
-  partes.push(' *TOTAL BANCA* ');
-  const totalBanca = (resp.planoWhatsApp && resp.planoWhatsApp.totalBanca) || 0;
-  partes.push(formatDineroPlano(totalBanca));
-  if (resp.planoWhatsApp && resp.planoWhatsApp.pollaRegistrada) {
-    partes.push(' *🎲 BANCA POLLA* ');
-    partes.push(formatDineroPlano(resp.planoWhatsApp.totalBancaPolla || 0));
+// Segundo mensaje del cierre. El saldo neto incluye las devoluciones y la polla.
+function generarTextoTotalesDia(resp, { nombreGrupo = 'Ludox' } = {}) {
+  const conteos = new Map();
+  for (const { cliente, estado } of resp.tickets || []) {
+    if (estado !== 'GANADA' && estado !== 'PERDIDA') continue;
+    if (!conteos.has(cliente)) conteos.set(cliente, { GANADA: 0, PERDIDA: 0 });
+    conteos.get(cliente)[estado] += 1;
   }
 
-  return partes.join('\n').replace(/\n+$/, '');
+  const formatoSaldo = monto => (monto < 0 ? '-' : '+') + Math.abs(monto).toFixed(2);
+  const separador = '➖➖➖➖➖➖➖➖';
+  const partes = ['*CUADRE ' + nombreGrupo.toLocaleUpperCase('es') + '*'];
+  const fecha = formatFechaPlano(resp.fecha);
+  if (fecha) {
+    const dia = nombreDiaSemana(resp.fecha).replace('miercoles', 'miércoles');
+    partes.push('*Fecha:* ' + fecha + ' (' + dia.charAt(0).toUpperCase() + dia.slice(1) + ')');
+  }
+  partes.push(separador);
+
+  const clientes = (resp.planoWhatsApp?.totalesClientes || [])
+    .map(c => ({ ...c, saldo: redondear2(-c.totalBanca + (c.polla || 0)) }))
+    .filter(c => c.jugoHoy || c.jugoPolla || c.saldo !== 0)
+    .sort((a, b) => b.saldo - a.saldo);
+
+  for (const { cliente, saldo } of clientes) {
+    const { GANADA = 0, PERDIDA = 0 } = conteos.get(cliente) || {};
+    const indicador = saldo > 0 ? '✅' : saldo < 0 ? '❌' : '➖';
+    partes.push('*' + cliente + ':* ' + formatoSaldo(saldo) + ' (' + GANADA + '-' + PERDIDA + ') ' + indicador);
+  }
+
+  const total = redondear2(clientes.reduce((suma, cliente) => suma + cliente.saldo, 0));
+  partes.push(separador, '*Total Clientes:* ' + formatoSaldo(total), '*Total Banca:* ' + formatoSaldo(-total));
+  return partes.join('\n');
 }
 
 // =================================================================
