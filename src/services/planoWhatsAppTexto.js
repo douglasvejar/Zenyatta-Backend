@@ -142,7 +142,12 @@ function generarTextoTotalesDia(resp, { nombreGrupo = 'Ludox' } = {}) {
   }
 
   const total = redondear2(clientes.reduce((suma, cliente) => suma + cliente.saldo, 0));
-  partes.push(separador, '*Total Clientes:* ' + formatoSaldo(total), '*Total Banca:* ' + formatoSaldo(-total));
+  partes.push(
+    separador,
+    '*Total tickets jugados en el día:* ' + (resp.tickets || []).length,
+    '*Total Clientes:* ' + formatoSaldo(total),
+    '*Total Banca:* ' + formatoSaldo(-total)
+  );
   return partes.join('\n');
 }
 
