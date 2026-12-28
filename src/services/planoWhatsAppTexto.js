@@ -143,7 +143,14 @@ function generarTextoTotalesDia(resp, { nombreGrupo = 'Ludox' } = {}) {
   }
 
   const total = redondear2(clientes.reduce((suma, cliente) => suma + cliente.saldo, 0));
-  partes.push(separador, '🎟️ *Total tickets jugados en el día:* ' + tickets.length);
+  const ticketsPerdidos = tickets.filter(ticket => ticket.estado === 'PERDIDA').length;
+  const ticketsGanados = tickets.filter(ticket => ticket.estado === 'GANADA').length;
+  partes.push(
+    separador,
+    '🎟️ *Total tickets jugados en el día:* ' + tickets.length,
+    '*Total tickets sin premios:* ' + ticketsPerdidos,
+    '*Total tickets con premios:* ' + ticketsGanados
+  );
   const ticketsPush = tickets.filter(ticket => ticket.estado === 'ANULADA').length;
   if (ticketsPush > 0) partes.push('⭕ *Total tickets push:* ' + ticketsPush);
   partes.push(

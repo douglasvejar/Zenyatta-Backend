@@ -110,6 +110,8 @@ check(textoTotales === [
   '*Gianco:* -31.00 (0-1) ❌',
   '➖➖➖➖➖➖➖➖',
   '🎟️ *Total tickets jugados en el día:* 6',
+  '*Total tickets sin premios:* 2',
+  '*Total tickets con premios:* 3',
   '⭕ *Total tickets push:* 1',
   '*Total Clientes:* +669.00',
   '*Total Banca:* -669.00'
