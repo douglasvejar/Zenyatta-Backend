@@ -145,7 +145,7 @@ function generarTextoTotalesDia(resp, { nombreGrupo = 'Ludox' } = {}) {
   const total = redondear2(clientes.reduce((suma, cliente) => suma + cliente.saldo, 0));
   partes.push(separador, '🎟️ *Total tickets jugados en el día:* ' + tickets.length);
   const ticketsPush = tickets.filter(ticket => ticket.estado === 'ANULADA').length;
-  if (ticketsPush > 0) partes.push('🔴 *Total tickets push:* ' + ticketsPush);
+  if (ticketsPush > 0) partes.push('⭕ *Total tickets push:* ' + ticketsPush);
   partes.push(
     '*Total Clientes:* ' + formatoSaldo(total),
     '*Total Banca:* ' + formatoSaldo(-total)
