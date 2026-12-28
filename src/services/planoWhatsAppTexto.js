@@ -113,8 +113,9 @@ function generarTextoListadoSabana(resp, opciones = {}) {
 
 // Segundo mensaje del cierre. El saldo neto incluye las devoluciones y la polla.
 function generarTextoTotalesDia(resp, { nombreGrupo = 'Ludox' } = {}) {
+  const tickets = resp.tickets || [];
   const conteos = new Map();
-  for (const { cliente, estado } of resp.tickets || []) {
+  for (const { cliente, estado } of tickets) {
     if (estado !== 'GANADA' && estado !== 'PERDIDA') continue;
     if (!conteos.has(cliente)) conteos.set(cliente, { GANADA: 0, PERDIDA: 0 });
     conteos.get(cliente)[estado] += 1;
@@ -142,9 +143,10 @@ function generarTextoTotalesDia(resp, { nombreGrupo = 'Ludox' } = {}) {
   }
 
   const total = redondear2(clientes.reduce((suma, cliente) => suma + cliente.saldo, 0));
+  partes.push(separador, '*Total tickets jugados en el día:* ' + tickets.length);
+  const ticketsPush = tickets.filter(ticket => ticket.estado === 'ANULADA').length;
+  if (ticketsPush > 0) partes.push('*Total tickets push:* ' + ticketsPush);
   partes.push(
-    separador,
-    '*Total tickets jugados en el día:* ' + (resp.tickets || []).length,
     '*Total Clientes:* ' + formatoSaldo(total),
     '*Total Banca:* ' + formatoSaldo(-total)
   );
