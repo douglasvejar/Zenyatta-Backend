@@ -807,6 +807,9 @@
 </style>
 <link rel="stylesheet" href="inicio-nuevo.css">
 <script src="navidad.js"></script>
+<style>
+  .inicio-retrato .inicio-parpadeo { position: absolute; inset: 0; pointer-events: none; }
+</style>
 </head>
 <body>
   <div class="inicio-luz-puntero" aria-hidden="true"></div>
@@ -854,9 +857,10 @@
 
   <main class="portal">
     <section class="inicio-presentacion" aria-labelledby="tituloInicio">
-      <picture class="inicio-retrato">
+      <div class="inicio-retrato">
         <img src="img/ludox-portada-robot.jpg" alt="LudoXbot, el robot de inteligencia artificial de Ludox" width="1536" height="1024" fetchpriority="high">
-      </picture>
+        <img class="inicio-parpadeo" src="img/ludox-pestana.svg" alt="" aria-hidden="true" width="1536" height="1024">
+      </div>
       <div class="inicio-matrix" aria-hidden="true"></div>
       <div class="inicio-intro">
         <h1 id="tituloInicio">El sistema contable de <span>Hipismo y Deportes.</span></h1>

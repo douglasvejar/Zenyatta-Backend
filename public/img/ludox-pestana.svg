@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1024" viewBox="0 0 768 512">
+  <style>
+    .parpadeo { opacity: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      .parpadeo { animation: pestanear 8.4s ease-in-out infinite; }
+    }
+    @keyframes pestanear {
+      0%, 26%, 29%, 71%, 74%, 79%, 82%, 100% { opacity: 0; }
+      27.1%, 27.6%, 72.1%, 72.6%, 80.1%, 80.6% { opacity: 1; }
+    }
+  </style>
+  <defs>
+    <radialGradient id="sombra-visor">
+      <stop offset=".66" stop-color="#080d0f"/>
+      <stop offset="1" stop-color="#080d0f" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g class="parpadeo">
+    <ellipse cx="457" cy="189" rx="22" ry="25" fill="url(#sombra-visor)"/>
+    <ellipse cx="540" cy="158" rx="28" ry="28" fill="url(#sombra-visor)"/>
+    <g fill="none" stroke="#2fe5d9" stroke-linecap="round">
+      <path d="M450 190q6-4 13-4" stroke-width="2"/>
+      <path d="M530 160q8-5 18-5" stroke-width="2.5"/>
+    </g>
+  </g>
+</svg>
