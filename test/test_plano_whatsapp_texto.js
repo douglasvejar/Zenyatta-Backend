@@ -109,8 +109,8 @@ check(textoTotales === [
   '*Camille:* +700.00 (3-1) ✅',
   '*Gianco:* -31.00 (0-1) ❌',
   '➖➖➖➖➖➖➖➖',
-  '*Total tickets jugados en el día:* 6',
-  '*Total tickets push:* 1',
+  '🎟️ *Total tickets jugados en el día:* 6',
+  '🔴 *Total tickets push:* 1',
   '*Total Clientes:* +669.00',
   '*Total Banca:* -669.00'
 ].join('\n'), 'cuadre ordenado con saldo neto y conteo de tickets decididos');
