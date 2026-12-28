@@ -148,14 +148,16 @@ function generarTextoTotalesDia(resp, { nombreGrupo = 'Ludox' } = {}) {
   partes.push(
     separador,
     '🎟️ *Total tickets jugados en el día:* ' + tickets.length,
-    '*Total tickets sin premios:* ' + ticketsPerdidos,
-    '*Total tickets con premios:* ' + ticketsGanados
+    '❌ *Total tickets sin premios:* ' + ticketsPerdidos,
+    '🏆 *Total tickets con premios:* ' + ticketsGanados
   );
   const ticketsPush = tickets.filter(ticket => ticket.estado === 'ANULADA').length;
   if (ticketsPush > 0) partes.push('⭕ *Total tickets push:* ' + ticketsPush);
   partes.push(
     '*Total Clientes:* ' + formatoSaldo(total),
-    '*Total Banca:* ' + formatoSaldo(-total)
+    '*Total Banca:* ' + formatoSaldo(-total),
+    '',
+    'Gracias por jugar en su grupo ' + nombreGrupo + ' 🏀⚽🏈⚾. Quedo atento ante cualquier reclamo y/o diferencia. ¡Éxitos a todos!'
   );
   return partes.join('\n');
 }
